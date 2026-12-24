@@ -17,9 +17,11 @@ android {
         res.setSrcDirs(listOf("res"))
     }
     sourceSets.getByName("test").java.setSrcDirs(listOf("test/unit"))
+    // Anyone, F-Droid included, can rebuild the released app exactly, so nothing extra goes into it.
+    dependenciesInfo { includeInApk = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_11; targetCompatibility = JavaVersion.VERSION_11 }
     // Icons are looked up by name, so nothing may be renamed or removed.
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes { release { isMinifyEnabled = false; vcsInfo.include = false } }
     lint { abortOnError = false }
 }
 

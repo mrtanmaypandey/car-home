@@ -4,7 +4,7 @@ A free, fast home screen for aftermarket Android car displays. It is under 1 MB 
 
 **Website: [carhome.bytanmay.com](https://carhome.bytanmay.com)**, with step-by-step setup, a check for your display, and tips for making a slow one faster.
 
-![Car Home](docs/home.png)
+![Car Home](fastlane/metadata/android/en-US/images/phoneScreenshots/1-home.png)
 
 - Fuel left, consumption and monthly cost, with the optional Fuel Log app
 - Speed while driving, with an optional warning above a limit you choose
@@ -20,7 +20,7 @@ Car Home works by itself. If you also want fuel figures on it, install **[Fuel L
 
 | Without Fuel Log | Upright displays |
 |---|---|
-| ![Without Fuel Log](docs/no-fuel-log.png) | ![Upright](docs/upright.png) |
+| ![Without Fuel Log](fastlane/metadata/android/en-US/images/phoneScreenshots/5-no-fuel-log.png) | ![Upright](fastlane/metadata/android/en-US/images/phoneScreenshots/6-upright.png) |
 
 Pictures are drawn from the app's own code with sample data.
 
