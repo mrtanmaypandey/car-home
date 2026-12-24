@@ -11,7 +11,7 @@ export PATH="$JAVA_HOME/bin:$PATH"
 rm -rf build; mkdir -p build/classes build/gen
 sed 's/<manifest /<manifest package="app.carhome.launcher" /' AndroidManifest.xml > build/AndroidManifest.xml
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -I "$JAR" --manifest build/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 36 --version-code "$(sed -n 's/.*versionCode = //p' build.gradle.kts)" --version-name "$(sed -n 's/.*versionName = "\(.*\)"/\1/p' build.gradle.kts)" --java build/gen -o build/base.apk build/res.zip
+"$BT/aapt2" link -I "$JAR" --manifest build/AndroidManifest.xml --rename-manifest-package "$(sed -n 's/.*applicationId = "\(.*\)"/\1/p' build.gradle.kts)" --min-sdk-version 26 --target-sdk-version 36 --version-code "$(sed -n 's/.*versionCode = //p' build.gradle.kts)" --version-name "$(sed -n 's/.*versionName = "\(.*\)"/\1/p' build.gradle.kts)" --java build/gen -o build/base.apk build/res.zip
 javac -nowarn --release 11 -cp "$JAR" -d build/classes build/gen/app/carhome/launcher/R.java src/app/carhome/launcher/*.java
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output build build/classes/app/carhome/launcher/*.class
 (cd build && zip -q base.apk classes.dex)

@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <uses-permission android:name="app.fuellog.permission.READ_CAR" />
+    <uses-permission android:name="fuellog.mileage.permission.READ_CAR" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Which other apps may be looked up: those with an icon, maps, voices, and Fuel log. -->
@@ -15,7 +15,7 @@
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.HOME" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="geo" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
-        <package android:name="app.fuellog" />
+        <package android:name="fuellog.mileage" />
     </queries>
     <application android:label="Car Home" android:icon="@mipmap/ic_launcher" android:allowBackup="false" android:theme="@style/Car" android:enableOnBackInvokedCallback="false">
         <activity android:name=".HomeActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true" android:resizeableActivity="true"

@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 
 /** Finds the apps on this display. Car displays differ, so nothing here depends on one maker's apps. */
 final class Apps {
-    static final String FUEL = "app.fuellog", GOOGLE_MAPS = "com.google.android.apps.maps";
+    static final String FUEL = "fuellog.mileage", GOOGLE_MAPS = "com.google.android.apps.maps";
     static final int VIDEOS = 0, MUSIC = 1, THIRD = 2, BLUETOOTH = 3;
     private static final String[] MAPS = {GOOGLE_MAPS, "com.google.android.apps.mapslite", "com.waze", "com.mmi.maps", "app.organicmaps", "net.osmand", "net.osmand.plus"};
     private static final String[][] FIRST = {

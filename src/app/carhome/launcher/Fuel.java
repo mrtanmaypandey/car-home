@@ -18,7 +18,7 @@ final class Fuel {
 
     /** Slow the first time, because FuelLog has to start: never call on the main thread. Null if FuelLog could not be asked. */
     static Fuel read(Context c) {
-        try (Cursor q = c.getContentResolver().query(Uri.parse("content://app.fuellog.car/summary"), null, null, null, null)) {
+        try (Cursor q = c.getContentResolver().query(Uri.parse("content://" + Apps.FUEL + ".car/summary"), null, null, null, null)) {
             if (q == null) return null;
             JSONObject o = new JSONObject();
             if (q.moveToFirst()) {
@@ -35,7 +35,7 @@ final class Fuel {
     }
 
     static boolean installed(Context c) {
-        try { c.getPackageManager().getPackageInfo("app.fuellog", 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
+        try { c.getPackageManager().getPackageInfo(Apps.FUEL, 0); return true; } catch (android.content.pm.PackageManager.NameNotFoundException e) { return false; }
     }
 
     boolean has(String k) { return o.has(k); }

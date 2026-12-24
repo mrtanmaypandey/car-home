@@ -36,9 +36,9 @@ Do this while parked.
 
 - **"Song names" can't be switched on (Android 13 or newer):** open the display's Settings, then Apps, Car Home, the three-dot menu, and **Allow restricted settings**. Then try again.
 - **The display has no page for notification access:** connect a computer with adb and run
-  `adb shell cmd notification allow_listener app.carhome.launcher/.MediaAccess`
+  `adb shell cmd notification allow_listener carhome.launcher/app.carhome.launcher.MediaAccess`
 - **The old home screen keeps coming back:** some displays hide the choice. Try Settings, Apps, Default apps, Home app. With adb:
-  `adb shell cmd package set-home-activity app.carhome.launcher/.HomeActivity`
+  `adb shell cmd package set-home-activity carhome.launcher/app.carhome.launcher.HomeActivity`
 - **Fuel figures don't show:** get Fuel Log from [its own project](https://github.com/mrtanmaypandey/fuel-log). Car Home can't read a copy from anywhere else.
 - **Mute doesn't stop the FM radio or AUX:** on many displays those don't go through Android, so no app can mute them.
 - **Go back to the old home screen:** uninstall Car Home.
