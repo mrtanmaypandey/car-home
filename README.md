@@ -64,6 +64,12 @@ Weather and air quality data by [Open-Meteo.com](https://open-meteo.com/), licen
 
 Speed and distance come from GPS and fuel figures are estimates. Trust your car's own instruments, and don't use the display while driving.
 
+## ☕ Support the Developer
+
+If you find Car Home helpful, consider supporting its continued development:
+
+[![Buy Me A Tea](https://img.shields.io/badge/Support-Buy%20Me%20A%20Tea-ffd500?style=for-the-badge&logoColor=black)](https://buymeatea.in/bytanmay)
+
 ## Licence
 
 [MIT](LICENSE)
