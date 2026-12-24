@@ -63,3 +63,7 @@ To show figures from Fuel Log in your own build, sign both apps with the same ke
 Weather and air quality data by [Open-Meteo.com](https://open-meteo.com/), licence CC BY 4.0.
 
 Speed and distance come from GPS and fuel figures are estimates. Trust your car's own instruments, and don't use the display while driving.
+
+## Licence
+
+[MIT](LICENSE)
