@@ -2,6 +2,8 @@
 
 A free, fast home screen for aftermarket Android car displays. It is under 1 MB and made for slow displays with little memory. No ads, no accounts, no tracking.
 
+**Website: [carhome.bytanmay.com](https://carhome.bytanmay.com)**, with step-by-step setup, a check for your display, and tips for making a slow one faster.
+
 ![Car Home](docs/home.png)
 
 - Fuel left, consumption and monthly cost, with the optional Fuel Log app
@@ -26,7 +28,7 @@ Pictures are drawn from the app's own code with sample data.
 
 You need a car display that runs Android 8.0 or newer. The layout adjusts to wide and upright screens of any size. This is not an Android Auto or CarPlay app.
 
-Do this while parked.
+Do this while parked. The [setup guide](https://carhome.bytanmay.com/setup) shows every way to install it, including USB, phone and computer. In short:
 
 1. On the display, download the `.apk` file from [Releases](https://github.com/mrtanmaypandey/car-home/releases/latest), or copy it to a USB stick.
 2. Open the file and allow installing from that source when asked.
