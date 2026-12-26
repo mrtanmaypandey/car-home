@@ -25,6 +25,14 @@ Car Home works by itself. If you also want fuel figures on it, install **[Fuel L
 
 Pictures are drawn from the app's own code with sample data.
 
+## Video
+
+[![Play the video: My Car Screen Was Terrible. Here's How I Fixed It](https://i.ytimg.com/vi/Q1OTPQ7tX4A/maxresdefault.jpg)](https://www.youtube.com/watch?v=Q1OTPQ7tX4A)
+
+▶ **[Watch on YouTube](https://www.youtube.com/watch?v=Q1OTPQ7tX4A)** (17 minutes, in Hindi). It shows the version made for one car, so yours will look a little different.
+
+Jump to: [the developer options password](https://www.youtube.com/watch?v=Q1OTPQ7tX4A&t=193s), [wireless debugging with Termux](https://www.youtube.com/watch?v=Q1OTPQ7tX4A&t=279s), [removing the old home screen](https://www.youtube.com/watch?v=Q1OTPQ7tX4A&t=312s), [Car Home in the car](https://www.youtube.com/watch?v=Q1OTPQ7tX4A&t=553s).
+
 ## Install
 
 You need a car display that runs Android 8.0 or newer. The layout adjusts to wide and upright screens of any size.
