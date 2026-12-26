@@ -18,6 +18,7 @@ line={
  'fog':'M4 6h12M7 10h13M4 14h14M8 18h11','rain':cloud+'M9 18l-1 3M13 18l-1 3M17 18l-1 3','storm':cloud+'M13 14l-3 4h4l-3 4',
 'snow':cloud+'M9 18v3M13 18v3M17 18v3M7.7 19.5h2.6M11.7 19.5h2.6M15.7 19.5h2.6','plus':'M12 5v14M5 12h14',
  'wind':'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7','hot':'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 9v8','offline':cloud+'M4 21L20 3',
+ 'auto':'M10 17H3V5h18v4M14 12h6v9h-6zM16.5 18.5h1',
 }
 solid={'maps':'M12 2l8 19-8-4.4L4 21z','prev':'M20 4v16L8 12zM4 4h3v16H4z','next':'M4 4v16l12-8zM17 4h3v16h-3z','play':'M6 3l15 9-15 9z','pause':'M6 4h4v16H6zM14 4h4v16h-4z'}
 speaker='M3 9v6h4l5 5V4L7 9z'

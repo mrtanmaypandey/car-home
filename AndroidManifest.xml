@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="fuellog.mileage.permission.READ_CAR" />
+    <!-- For newer versions of Car Home and for Open Headunit, and only after a tap. Android asks again before it installs. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <!-- Which other apps may be looked up: those with an icon, maps, voices, and Fuel log. -->
@@ -33,6 +35,9 @@
         </activity>
         <!-- Follows speed and distance while a map or a video is in front. -->
         <service android:name=".DriveService" android:exported="false" android:foregroundServiceType="location" />
+        <receiver android:name=".Install$Answer" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
+        </receiver>
         <!-- Android shows what is playing only to apps with notification access. No notification is ever read. -->
         <service android:name=".MediaAccess" android:exported="true" android:label="Car Home music panel" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>

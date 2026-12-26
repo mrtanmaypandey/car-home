@@ -2,6 +2,7 @@ Car Home is a fast home screen for aftermarket Android car displays. It is under
 
 • Speed while driving, with an optional warning above a limit you choose
 • One tap to your maps app, Work and Home
+• An optional Android Auto button, with the separate app Open Headunit
 • One music panel that controls whichever app is playing, and a big Mute button
 • Air quality and weather, with alerts for fog, rain, snow, ice and storms
 • Four buttons you can point at any app: hold one to change it
@@ -12,8 +13,8 @@ Car Home is a fast home screen for aftermarket Android car displays. It is under
 
 Car Home works by itself. With the separate Fuel Log app it also shows fuel left, consumption and monthly cost.
 
-<b>Privacy:</b> no ads, accounts or tracking. If you allow location, your position, rounded to about 1 km, is sent to Open-Meteo to get the weather. Everything else stays on the display.
+<b>Privacy:</b> no ads, accounts or tracking. If you allow location, your position, rounded to about 1 km, is sent to Open-Meteo to get the weather. Car Home contacts GitHub only when you tap Update Car Home, or Install for Open Headunit. Everything else stays on the display.
 
 <b>Notification access</b> is optional. Android needs it to show and control what is playing. Notifications are not read.
 
-This is not an Android Auto or CarPlay app. Speed and distance come from GPS, so trust your car's own instruments. Weather and air quality data by Open-Meteo.com, licence CC BY 4.0.
+Car Home doesn't contain Android Auto. Open Headunit, a separate free app by André Rinas, shows it and needs an Android phone. Android Auto is a trademark of Google LLC, which neither made nor approved these apps. Speed and distance come from GPS, so trust your car's own instruments. Weather and air quality data by Open-Meteo.com, licence CC BY 4.0.

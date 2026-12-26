@@ -1,0 +1,3 @@
+New: Update Car Home, in Settings, gets the newest version. Android asks before it installs.
+New: an optional Android Auto button next to Map, off at first. Settings, Android Auto installs the separate free app Open Headunit, or uses one your display already has.
+Fixed: the sound no longer stays muted if the car was switched off while muted.

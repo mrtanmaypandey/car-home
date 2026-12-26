@@ -147,4 +147,41 @@ public class LogicTest {
             }
         }
     }
+    // Downloads
+    private static String copy(byte[] in, int size, String sum) {
+        java.util.List<Integer> done = new java.util.ArrayList<>();
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try { Logic.copyExactly(new java.io.ByteArrayInputStream(in), out, size, sum, done::add); } catch (java.io.IOException e) { return "refused"; }
+        assertArrayEquals(in, out.toByteArray());
+        assertEquals("ends at 100%", 100, (int) done.get(done.size() - 1));
+        return "copied";
+    }
+    @Test public void onlyTheExactFileIsInstalled() throws Exception {
+        byte[] file = new byte[200_000];
+        for (int i = 0; i < file.length; i++) file[i] = (byte) (i * 31);
+        StringBuilder sum = new StringBuilder();
+        for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(file)) sum.append(String.format("%02x", b));
+        assertEquals("copied", copy(file, file.length, sum.toString()));
+        assertEquals("cut short", "refused", copy(java.util.Arrays.copyOf(file, 199_999), file.length, sum.toString()));
+        assertEquals("too long", "refused", copy(java.util.Arrays.copyOf(file, 200_001), file.length, sum.toString()));
+        file[100_000]++;
+        assertEquals("one byte changed", "refused", copy(file, file.length, sum.toString()));
+        assertEquals("no sum given", "copied", copy(file, file.length, null));
+        assertEquals("no sum given, cut short", "refused", copy(java.util.Arrays.copyOf(file, 199_999), file.length, null));
+        // A sum that starts with zeros must keep them: SHA-256 of "39" begins with 0b.
+        assertEquals("copied", copy("39".getBytes(), 2, "0b918943df0962bc7a1824c0555a389347b4febdc7cf9d1254406d80ce44e3f9"));
+    }
+
+    @Test public void findsTheNewestRelease() throws Exception {
+        assertEquals("1.0.1", Logic.release("/mrtanmaypandey/car-home/releases/tag/v1.0.1"));
+        for (String no : new String[] {"/mrtanmaypandey/car-home/releases", "/mrtanmaypandey/car-home/releases/tag/v1.2-beta", "/mrtanmaypandey/car-home/releases/tag/v", "/login", ""}) {
+            try { Logic.release(no); fail(no); } catch (java.io.IOException expected) { }
+        }
+        assertTrue(Logic.newer("1.1.0", "1.0.1"));
+        assertTrue("numbers, not letters", Logic.newer("1.10.0", "1.9.9"));
+        assertTrue(Logic.newer("1.1.1", "1.1"));
+        assertFalse("the same", Logic.newer("1.1", "1.1.0"));
+        assertFalse("older", Logic.newer("1.0.1", "1.1.0"));
+        assertFalse("older", Logic.newer("1.9", "2.0"));
+    }
 }

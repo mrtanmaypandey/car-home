@@ -1,8 +1,15 @@
 package app.carhome.launcher;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.math.BigInteger;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntConsumer;
 
 /** The rules behind the home screen. Plain Java with no Android in it, so test/LogicTest.java can check it on a computer. */
 final class Logic {
@@ -293,6 +300,41 @@ final class Logic {
         if (hasSpeed && seconds <= 5) return metresPerSecond < 0.8 ? 0 : metresPerSecond * seconds / 1000;
         // After a gap such as an underpass, use the straight line, if it is believable.
         return accuracy < 50 && metres > 50 && metres / seconds < 45 ? metres / 1000 : 0;
+    }
+
+    // ---- Downloads ----
+    /** Copies a file and fails unless it is exactly the one expected: its size, and its sum if there is one. Reports the percentage done. */
+    static void copyExactly(InputStream in, OutputStream out, int size, String sha256, IntConsumer percent) throws IOException {
+        MessageDigest d;
+        try { d = MessageDigest.getInstance("SHA-256"); } catch (NoSuchAlgorithmException e) { throw new IOException(e); }
+        byte[] b = new byte[65536];
+        int all = 0, last = 0;
+        for (int n; (n = in.read(b)) > 0; ) {
+            all += n;
+            if (all > size) break;
+            d.update(b, 0, n);
+            out.write(b, 0, n);
+            int now = (int) (all * 100L / size);
+            if (now != last) percent.accept(last = now);
+        }
+        if (all != size || sha256 != null && !String.format(Locale.ROOT, "%064x", new BigInteger(1, d.digest())).equals(sha256)) throw new IOException("Not the expected file");
+    }
+
+    /** "1.2.3" from an address that ends in /releases/tag/v1.2.3 */
+    static String release(String address) throws IOException {
+        String v = address.substring(address.lastIndexOf('/') + 1);
+        if (!address.contains("/releases/tag/") || !v.matches("v\\d{1,6}(\\.\\d{1,6}){0,3}")) throw new IOException("No release");
+        return v.substring(1);
+    }
+
+    /** Whether version a comes after version b, number by number: 1.10 is after 1.9, and 1.1 is the same as 1.1.0. */
+    static boolean newer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int m = i < x.length ? Integer.parseInt(x[i]) : 0, n = i < y.length ? Integer.parseInt(y[i]) : 0;
+            if (m != n) return m > n;
+        }
+        return false;
     }
 
     // ---- Fuel meter ----

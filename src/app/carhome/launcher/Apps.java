@@ -44,10 +44,12 @@ final class Apps {
         int icon;
         Drawable own;
         boolean hidden;
-        Intent intent() { return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(id)); }
+        Intent intent() { return Apps.intent(id); }
     }
 
     private Apps() {}
+
+    static Intent intent(String id) { return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(ComponentName.unflattenFromString(id)); }
 
     static List<ResolveInfo> all(Context c) {
         List<ResolveInfo> out = new ArrayList<>(c.getPackageManager().queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0));
@@ -101,14 +103,30 @@ final class Apps {
     /** The package used for maps, or null to let Android choose. */
     static String maps(Context c) {
         String chosen = Store.prefs(c).getString("maps", null);
-        if (chosen != null && installed(c, chosen)) return chosen;
+        return chosen != null && installed(c, chosen) ? chosen : anyMap(c);
+    }
+
+    /**
+     * A known maps app, or null to let Android choose. With Open Headunit on the display Android may not, because that
+     * answers for places too but only opens itself: then it is the driver's usual one, else any, else null for none.
+     */
+    static String anyMap(Context c) {
         for (String m : MAPS) if (installed(c, m)) return m;
+        if (!installed(c, Auto.APP)) return null;
+        PackageManager pm = c.getPackageManager();
+        List<ResolveInfo> can = new ArrayList<>(pm.queryIntentActivities(place(""), PackageManager.MATCH_DEFAULT_ONLY));
+        ResolveInfo usual = pm.resolveActivity(place(""), PackageManager.MATCH_DEFAULT_ONLY);
+        if (usual != null) can.add(0, usual); // Without a usual one this is Android's own chooser, which has no icon.
+        for (ResolveInfo r : can) {
+            String pkg = r.activityInfo.packageName;
+            if (!pkg.equals(Auto.APP) && installed(c, pkg)) return pkg;
+        }
         return null;
     }
 
-    static Intent search(Context c, String what) { return new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(what))).setPackage(maps(c)); }
+    static Intent search(Context c, String what) { return place(what).setPackage(maps(c)); }
 
-    static Intent anyMap(String to) { return new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(to))); }
+    static Intent place(String to) { return new Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(to))); }
 
     /** Turn-by-turn where the maps app allows it; other apps show the place first. */
     static Intent directions(Context c, String to) {

@@ -33,6 +33,7 @@ public class Preview {
         DriveService.log = new Logic.DriveLog();
         DriveService.kmh = 0;
         weather(21, 0, 5000, 62, false);
+        Auto.on = Auto.here = Auto.live = Install.busy = Install.newest = false; Install.percent = -1; Install.app = ""; Auto.app = Auto.APP;
     }
 
     static void weather(double temp, int code, double see, int aqi, boolean india) {
@@ -64,6 +65,14 @@ public class Preview {
         a.content.layout(0, 0, w, h);
     }
 
+    static void scrollDown(View v) {
+        if (!(v instanceof ViewGroup)) return;
+        for (View c : ((ViewGroup) v).ch) { if (v instanceof android.widget.ScrollView) c.y = Math.min(0, v.h - c.h); scrollDown(c); }
+    }
+
+    /** Draw the end of a long page, not its start. */
+    static boolean below;
+
     static void shot(String name, int w, int h, String... taps) throws Exception {
         TextView.CUT.clear();
         HomeActivity a = new HomeActivity();
@@ -77,6 +86,7 @@ public class Preview {
             v.click.onClick(v);
             turn(a, w, h);
         }
+        if (below) scrollDown(a.content);
         BufferedImage i = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         a.content.paint(new Canvas(i.createGraphics()));
         javax.imageio.ImageIO.write(i, "png", new File(out, name + ".png"));
@@ -102,6 +112,14 @@ public class Preview {
             base(); Fuel.here = false; drive(94, 38.4); Context.P.m.put("limit", 90); Logic.units = Logic.METRIC; shot(n + "-driving", z[0], z[1]);
             base(); Context.P.m.remove("set up"); Media.on = false; Context.P.m.put("nogps", true); Weather.W = null; shot(n + "-first-start", z[0], z[1]);
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
+            base(); Auto.on = true; shot(n + "-auto-new", z[0], z[1]);
+            base(); Auto.on = Auto.here = Auto.live = true; shot(n + "-auto-on", z[0], z[1]);
+            base(); Auto.on = Auto.here = true; Auto.app = "z/z"; shot(n + "-auto-other", z[0], z[1], "ZLink");
+            base(); shot(n + "-auto-page", z[0], z[1], "All apps", "Settings", "Android Auto, Set up");
+            base(); Auto.on = true; Install.app = Auto.APP; Install.percent = 100; shot(n + "-auto-loading", z[0], z[1]);
+            base(); Auto.on = Install.busy = true; shot(n + "-auto-installing", z[0], z[1], "All apps", "Settings", "Android Auto, On");
+            base(); below = true; shot(n + "-update", z[0], z[1], "All apps", "Settings");
+            base(); Install.newest = true; shot(n + "-up-to-date", z[0], z[1], "All apps", "Settings"); below = false;
             base(); shot(n + "-voice", z[0], z[1], "All apps", "Settings", "Welcome voice, Off");
         }
         if (part == 0) looks();
