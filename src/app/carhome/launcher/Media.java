@@ -98,7 +98,7 @@ final class Media {
                 if (first == null) first = m;
             } else if (m.getPackageName().equals(Auto.APP)) {
                 if (Auto.live || phoneLast) phone = m; // It also has a player while it waits for a phone.
-            } else if (paused == null && m.getPackageName().equals(last) && title(m) != null) {
+            } else if (paused == null && m.getPackageName().equals(last) && (title(m) != null || bluetooth(m))) {
                 paused = m;
             }
         }
@@ -112,6 +112,9 @@ final class Media {
         return m;
     }
 
+    /** Music from a phone over Bluetooth. Such players often report no title, and not which buttons they understand. */
+    private static boolean bluetooth(MediaController m) { return m.getPackageName().contains("bluetooth") || m.getPackageName().contains(".bt"); }
+
     String lastApp() { return Store.prefs(c).getString("player", ""); }
 
     static String title(MediaController m) {
@@ -124,6 +127,38 @@ final class Media {
 
     static boolean can(MediaController m, long action) { return m != null && m.getPlaybackState() != null && (m.getPlaybackState().getActions() & action) != 0; }
 
+    /** Whether to show the button as working. A player that reports no buttons at all may still know them. */
+    static boolean shows(MediaController m, long action) { return can(m, action) || m != null && (m.getPlaybackState() == null || m.getPlaybackState().getActions() == 0); }
+
+    /** In words, for the Diagnostics page. */
+    static String buttons(MediaController m) {
+        boolean pause = can(m, PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY), skip = can(m, PlaybackState.ACTION_SKIP_TO_NEXT);
+        return pause && skip ? "All" : pause ? "Pause only" : skip ? "Skip only" : "None reported";
+    }
+
+    private static void button(MediaController m, int key) {
+        m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
+        m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
+    }
+
+    /** The player that kept playing although Car Home holds the sound, and was paused for it. */
+    private MediaController hushed;
+
+    /** Most players stop by themselves on Mute. Some, such as Bluetooth music on many displays, have to be told. */
+    void hush() {
+        MediaController m = allowed ? current() : null;
+        if (m == null || !playing(m) || m.getPackageName().equals(Auto.APP)) return;
+        hushed = m;
+        if (can(m, PlaybackState.ACTION_PAUSE)) m.getTransportControls().pause(); else button(m, KeyEvent.KEYCODE_MEDIA_PAUSE);
+    }
+
+    void unhush() {
+        MediaController m = hushed;
+        hushed = null;
+        if (m == null || playing(m)) return;
+        if (can(m, PlaybackState.ACTION_PLAY)) m.getTransportControls().play(); else button(m, KeyEvent.KEYCODE_MEDIA_PLAY);
+    }
+
     /** Returns false if there was nothing to control, so the caller can open an app instead. */
     boolean press(int key) {
         MediaController m = allowed ? current() : null;
@@ -135,12 +170,11 @@ final class Media {
             return active;
         }
         MediaController.TransportControls t = m.getTransportControls();
-        if (key == KeyEvent.KEYCODE_MEDIA_NEXT) { if (can(m, PlaybackState.ACTION_SKIP_TO_NEXT)) t.skipToNext(); }
-        else if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { if (can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS)) t.skipToPrevious(); }
-        else if (m.getPackageName().equals(Auto.APP)) { // It often doesn't know whether the phone is playing. The phone does.
-            m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_DOWN, key));
-            m.dispatchMediaButtonEvent(new KeyEvent(KeyEvent.ACTION_UP, key));
-        } else if (playing(m)) t.pause();
+        if (key == KeyEvent.KEYCODE_MEDIA_NEXT) { if (can(m, PlaybackState.ACTION_SKIP_TO_NEXT)) t.skipToNext(); else if (shows(m, 0)) button(m, key); }
+        else if (key == KeyEvent.KEYCODE_MEDIA_PREVIOUS) { if (can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS)) t.skipToPrevious(); else if (shows(m, 0)) button(m, key); }
+        else if (m.getPackageName().equals(Auto.APP)) button(m, key); // It often doesn't know whether the phone is playing. The phone does.
+        else if (!can(m, playing(m) ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY)) button(m, can(m, PlaybackState.ACTION_PLAY_PAUSE) || shows(m, 0) ? key : playing(m) ? KeyEvent.KEYCODE_MEDIA_PAUSE : KeyEvent.KEYCODE_MEDIA_PLAY);
+        else if (playing(m)) t.pause();
         else t.play();
         return true;
     }

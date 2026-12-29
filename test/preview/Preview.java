@@ -35,6 +35,8 @@ public class Preview {
         weather(21, 0, 5000, 62, false);
         Home.on = true; Home.way = Home.LIST;
         Auto.on = Auto.here = Auto.live = Install.busy = Install.newest = false; Install.percent = -1; Install.app = ""; Auto.app = Auto.APP;
+        Auto.old = false; Welcome.choice = 0; Boot.on = false; Boot.may = true; android.location.LocationManager.on = true;
+        Welcome.starts = Diag.full = false; Diag.crash = null; Diag.voice = "Played"; android.animation.ValueAnimator.hold = -1;
         Obd.car = null; Obd.warning = null; Obd.state = 0; Obd.may = true; Obd.list.clear();
     }
 
@@ -126,12 +128,15 @@ public class Preview {
             for (String sheet : new String[] {"All apps", "Air quality", "Choose your car", "Work"}) { base(); shot(n + "-" + sheet.toLowerCase().replace(' ', '-'), z[0], z[1], sheet); }
             base(); Fuel.here = false; drive(94, 38.4); Context.P.m.put("limit", 90); Logic.units = Logic.METRIC; shot(n + "-driving", z[0], z[1]);
             base(); Context.P.m.remove("set up"); Media.on = false; Context.P.m.put("nogps", true); Weather.W = null; Home.on = false; Context.P.m.put("home asked", true); shot(n + "-first-start", z[0], z[1]);
-            for (int way = 0; way < 3; way++) { base(); Context.P.m.remove("set up"); Home.on = false; Home.way = way; Context.P.m.put("light", way == 1); shot(n + "-home-popup-" + way, z[0], z[1]); }
+            base(); Context.P.m.remove("set up"); Context.P.m.put("car shape", 1); Context.P.m.put("light", true); android.location.LocationManager.on = false; Home.on = false; Home.way = Home.PAGE; shot(n + "-setup-half", z[0], z[1]);
+            base(); Context.P.m.remove("set up"); Context.P.m.put("car shape", 1); Context.P.m.put("voice", 3); shot(n + "-setup-done", z[0], z[1]);
+            for (int way = 0; way < 3; way++) { base(); Home.on = false; Home.way = way; Context.P.m.put("light", way == 1); shot(n + "-home-popup-" + way, z[0], z[1]); }
             base(); shot(n + "-about", z[0], z[1], "All apps", "Settings", "About and privacy, Open");
             base(); Auto.on = true; shot(n + "-auto-new", z[0], z[1]);
             base(); Auto.on = Auto.here = Auto.live = true; shot(n + "-auto-on", z[0], z[1]);
             base(); Auto.on = Auto.here = true; Auto.app = "z/z"; shot(n + "-auto-other", z[0], z[1], "ZLink");
             base(); shot(n + "-auto-page", z[0], z[1], "All apps", "Settings", "Android Auto, Set up");
+            base(); Auto.on = Auto.here = Auto.old = true; shot(n + "-auto-older", z[0], z[1], "All apps", "Settings", "Android Auto, On");
             base(); Auto.on = true; Install.app = Auto.APP; Install.percent = 100; shot(n + "-auto-loading", z[0], z[1]);
             base(); Auto.on = Install.busy = true; shot(n + "-auto-installing", z[0], z[1], "All apps", "Settings", "Android Auto, On");
             base(); below = true; shot(n + "-update", z[0], z[1], "All apps", "Settings");
@@ -143,9 +148,18 @@ public class Preview {
             base(); Obd.may = false; shot(n + "-plug-allow", z[0], z[1], "All apps", "Settings", "Engine data, Set up");
             base(); plug(false); shot(n + "-engine", z[0], z[1], "Open engine data");
             base(); plug(true); Logic.units = Logic.US; Context.P.m.put("units", Logic.US); shot(n + "-engine-trouble", z[0], z[1], "Open engine data"); below = true; shot(n + "-engine-codes", z[0], z[1], "Open engine data"); below = false;
+            for (String x : new String[] {"P0301", "P1351", "U0100"}) shot(n + "-fault-" + x, z[0], z[1], "Open engine data", x);
             base(); plug(false); Obd.warning = "Battery not charging"; drive(62, 9.1); shot(n + "-engine-warning", z[0], z[1]);
             for (int x = 1; x < 4; x++) { base(); plug(false); Obd.state = x; shot(n + "-engine-state-" + x, z[0], z[1], "Open engine data"); }
+            base(); shot(n + "-diag", z[0], z[1], "All apps", "Settings", "Diagnostics, Open");
+            base(); Home.on = false; Context.P.m.put("home asked", true); Diag.voice = "No, opened late"; Context.P.m.put("light", true); shot(n + "-diag-trouble", z[0], z[1], "All apps", "Settings", "Diagnostics, Open");
+            base(); android.location.LocationManager.on = false; shot(n + "-diag-one", z[0], z[1], "All apps", "Settings", "Diagnostics, Open");
+            base(); Diag.full = true; Diag.crash = "NullPointerException, HomeActivity 1234"; Home.on = false; Context.P.m.put("home asked", true); shot(n + "-diag-crash", z[0], z[1], "All apps", "Settings", "Diagnostics, Open");
+            base(); Welcome.starts = true; for (float t : new float[] {.7f, 2.4f, 3.1f}) { android.animation.ValueAnimator.hold = t; shot(n + "-start-" + t, z[0], z[1]); }
             base(); shot(n + "-voice", z[0], z[1], "All apps", "Settings", "Welcome voice, Off");
+            base(); Welcome.choice = 3; below = true; shot(n + "-voice-on", z[0], z[1], "All apps", "Settings", "Welcome voice, Car Home voice"); below = false;
+            base(); Home.on = false; Boot.on = true; Boot.may = false; android.location.LocationManager.on = false; shot(n + "-settings-off", z[0], z[1], "All apps", "Settings");
+            base(); Home.on = false; Context.P.m.put("was home", true); Context.P.m.put("home asked", true); Boot.may = false; shot(n + "-home-lost", z[0], z[1]);
         }
         if (part == 0) looks();
         System.exit(bad ? 1 : 0);
@@ -195,10 +209,84 @@ public class Preview {
         check(find(open(1280, 660).content, yes) == null, "Asked while driving");
     }
 
+    /** Back goes to the page before, and changing the units leaves Settings open with its way back. */
+    static void back() throws Exception {
+        base();
+        HomeActivity a = open(1280, 660);
+        tap(a, "All apps"); check(find(a.content, "Back") == null, "Back on the first page");
+        tap(a, "Settings"); check(find(a.content, "Back") != null, "No Back in Settings");
+        tap(a, "Units"); check(Logic.units == Logic.US && find(a.content, "Units, " + Logic.UNITS[Logic.US]) != null && find(a.content, "Back") != null, "Units lost the page or its Back");
+        for (String page : new String[] {"Your car", "Welcome voice", "About and privacy", "Diagnostics", "Set up Car Home", "Android Auto", "Engine data", "Recommended apps", "Maps app"}) {
+            tap(a, page + ", "); check(find(a.content, "Units, ") == null, page + " did not open");
+            tap(a, "Back"); check(find(a.content, "Units, ") != null, "Back from " + page + " is not Settings");
+        }
+        tap(a, "Your car, "); a.onBackPressed(); turn(a, 1280, 660); check(find(a.content, "Units, ") != null, "The Back key is not Settings");
+        tap(a, "Back"); check(find(a.content, "Units, ") == null && find(a.content, "Settings") != null, "Back from Settings is not All apps");
+        a.onBackPressed(); turn(a, 1280, 660); check(find(a.content, "Close") == null, "Did not close");
+        tap(a, "All apps"); check(find(a.content, "Back") == null, "Old pages remembered");
+        Logic.units = Logic.METRIC;
+    }
+
+    /** Every explanation has to fit its page, and Back leads to the engine data. */
+    static void faults() throws Exception {
+        base(); plug(true);
+        Obd.car.codes = new java.util.ArrayList<>(java.util.Arrays.asList(Faults.codes()));
+        java.util.Collections.addAll(Obd.car.codes, "P0312", "P0212", "P0362", "P0735", "P3400", "B1234", "C1234", "P0999", "P2999", "P1351");
+        TextView.CUT.clear();
+        HomeActivity a = open(1280, 660);
+        tap(a, "Open engine data");
+        a.content.paint(new Canvas(new BufferedImage(1280, 660, 1).createGraphics()));
+        for (String c : Obd.car.codes) {
+            tap(a, c + ", ");
+            a.content.paint(new Canvas(new BufferedImage(1280, 660, 1).createGraphics()));
+            if (!TextView.CUT.isEmpty()) { bad = true; System.out.println(c + " does not fit: " + TextView.CUT); TextView.CUT.clear(); }
+            tap(a, "Back");
+        }
+        check(find(a.content, "Fault codes") != null, "Back from a code is not the engine data");
+    }
+
+    /** The steps of a new installation: ticks, the way back to them, and what follows. */
+    static void setup() throws Exception {
+        base(); Context.P.m.remove("set up"); Home.on = false; Media.on = false;
+        HomeActivity a = open(1280, 660);
+        check(find(a.content, "Finish later") != null && find(a.content, "Make it your home screen, Choose") != null, "No setup page");
+        check(find(a.content, "Yes, use Car Home") == null, "Question over the setup page");
+        Home.asks = 0; tap(a, "Make it your home screen"); check(Home.asks == 1, "Step 1 doesn't ask Android");
+        Home.on = true; a.onNewIntent(null); turn(a, 1280, 660); check(find(a.content, "Make it your home screen, done") != null, "Setup lost after choosing the home screen");
+        tap(a, "Choose your car"); tap(a, "SUV"); tap(a, "Back"); check(find(a.content, "Choose your car, done") != null, "No tick for the car");
+        tap(a, "Choose a welcome voice"); tap(a, "Back"); check(find(a.content, "Choose a welcome voice, done") != null, "No tick for the voice");
+        turn(a, 768, 964); check(find(a.content, "Finish later") != null, "Setup lost when turned"); turn(a, 1280, 660);
+        android.animation.ValueAnimator.hold = 1; tap(a, "Finish later"); check(find(a.content, "Skip") != null, "No welcome after setup");
+        android.animation.ValueAnimator.hold = -1; check(find(open(1280, 660).content, "Finish later") == null, "Setup comes back");
+        base(); Context.P.m.remove("set up"); Home.on = false; a = open(1280, 660); tap(a, "Finish later"); check(find(a.content, "Yes, use Car Home") != null, "Not asked after setup");
+        base(); a = open(1280, 660); tap(a, "All apps"); tap(a, "Settings"); tap(a, "Set up Car Home, "); check(find(a.content, "Back") != null, "No way back to Settings"); a.onNewIntent(null); turn(a, 1280, 660); check(find(a.content, "Close") == null, "Home doesn't close it later");
+    }
+
+    /** The start-up screen: once at a start, gone after a tap or its end, and never over a question, a page or a drive. */
+    static void intro() throws Exception {
+        base(); android.animation.ValueAnimator.hold = 1; check(find(open(1280, 660).content, "Skip") == null, "Start-up screen without a start");
+        Welcome.starts = true; HomeActivity a = open(1280, 660);
+        check(find(a.content, "Skip") != null, "No start-up screen");
+        turn(a, 768, 964); check(find(a.content, "Skip") != null, "Start-up screen lost when the size changed");
+        tap(a, "Skip"); check(find(a.content, "Skip") == null, "Tap doesn't skip");
+        a.onPause(); a.onResume(); check(find(a.content, "Skip") == null, "Plays again");
+        android.animation.ValueAnimator.hold = -1; check(find(open(1280, 660).content, "Skip") == null, "Start-up screen stays");
+        android.animation.ValueAnimator.hold = 1; Context.P.m.put("intro", false); check(find(open(1280, 660).content, "Skip") == null, "Plays although off");
+        Context.P.m.remove("intro"); Home.on = false; check(find(open(1280, 660).content, "Skip") == null, "Plays over the question");
+        Home.on = true; drive(46, 12.3); check(find(open(1280, 660).content, "Skip") == null, "Plays while driving");
+        base(); Context.P.m.put("intro", false); a = open(1280, 660); android.animation.ValueAnimator.hold = 1; tap(a, "All apps"); tap(a, "Settings"); tap(a, "Start-up screen, Off");
+        check(find(a.content, "Skip") != null, "Not shown when switched on");
+    }
+
     static void looks() throws Exception {
+        intro();
+        setup();
+        faults();
         turned();
+        back();
         question();
         base(); Context.P.m.put("light", true); Context.P.m.put("car colour", 5); shot("light", 1280, 660);
+        base(); Welcome.starts = true; android.animation.ValueAnimator.hold = 2.4f; Fuel.here = false; Context.P.m.put("light", true); Context.P.m.put("car shape", 1); Context.P.m.put("car colour", 4); shot("start-no-fuel-log", 1280, 660);
         base(); drive(46, 12.3); shot("driving", 1280, 660);
         base(); Fuel.here = false; Context.P.m.put("light", true); Context.P.m.put("car shape", 1); Context.P.m.put("car colour", 4); shot("no-fuel-log", 1280, 660);
         base(); cng(6.4); shot("cng", 1280, 660);

@@ -79,6 +79,12 @@ final class CarArt {
     }
 
     void draw(Canvas c, float x, float y, int alpha) {
+        body(c, x, y, alpha);
+        wheels(c, x, y, alpha, 0);
+    }
+
+    /** Everything but the wheels. The driver's own picture is one piece, so there it is the whole car. */
+    void body(Canvas c, float x, float y, int alpha) {
         if (alpha <= 0) return;
         c.save();
         c.translate(x, y);
@@ -105,6 +111,14 @@ final class CarArt {
         c.drawPath(front, p);
         fill(0xFFD02A2F, alpha);
         c.drawPath(rear, p);
+        c.restore();
+    }
+
+    /** turned: how far they have rolled, in radians. */
+    void wheels(Canvas c, float x, float y, int alpha, float turned) {
+        if (alpha <= 0 || own != null) return;
+        c.save();
+        c.translate(x, y);
         float r = shape == 1 ? 23 : 21;
         for (float wheel : new float[] {shape == 2 ? 50 : 52, shape == 2 ? 187 : 185}) {
             fill(0xFF23262A, alpha);
@@ -114,7 +128,7 @@ final class CarArt {
             fill(RIM, alpha);
             c.drawCircle(wheel, 95, r * .7f, p);
             for (int i = 0; i < 5; i++) {
-                double a = Math.toRadians(i * 72 - 90);
+                double a = Math.toRadians(i * 72 - 90) + turned;
                 line(c, wheel + (float) Math.cos(a) * 4, 95 + (float) Math.sin(a) * 4, wheel + (float) Math.cos(a) * r * .64f, 95 + (float) Math.sin(a) * r * .64f, 2.6f, 0xFF6F767A, alpha);
             }
             fill(0xFF6F767A, alpha);

@@ -98,14 +98,42 @@ public class LogicTest {
         assertEquals("a jump", 0, Logic.kmBetween(10, 5000, false, 0, 10), 0);
         assertEquals(0, Logic.kmBetween(-1, 100, true, 10, 5), 0);
     }
+    @Test public void speedWithoutSpeed() {
+        assertEquals(36, Logic.kmh(1, 3, true, 10, 5), 1e-9);
+        assertEquals("from the distance", 36, Logic.kmh(1, 10, false, 0, 10), 1e-9);
+        assertEquals("drift", 0, Logic.kmh(1, 1.5, false, 0, 10), 0); assertEquals("a jump", 0, Logic.kmh(1, 400, false, 0, 10), 0); assertEquals("not exact", 0, Logic.kmh(1, 10, false, 0, 80), 0);
+        assertEquals(0.01, Logic.kmBetween(1, 10, false, 0, 10), 1e-9);
+    }
+    @Test public void photo() {
+        int w = 60, h = 40;
+        int[] a = new int[w * h];
+        for (int i = 0; i < a.length; i++) { int x = i % w, y = i / w; a[i] = x >= 10 && x < 50 && y >= 15 && y < 30 ? 0xFFB9202B : 0xFFF0F0F0 + (i % 5); }
+        a[20 * w + 30] = 0xFFF0F0F0; // White inside the car stays.
+        assertFalse(Cutout.clear(a, w, h)); assertTrue(Cutout.clean(a, w, h)); assertTrue(Cutout.clear(a, w, h));
+        assertEquals(0, a[0]); assertEquals(0xFFB9202B, a[18 * w + 20]); assertEquals(0xFFF0F0F0, a[20 * w + 30]);
+        assertArrayEquals(new int[] {10, 15, 40, 15}, Cutout.box(a, w, h));
+        int[] street = new int[w * h];
+        for (int i = 0; i < street.length; i++) street[i] = 0xFF000000 | i * 7919;
+        int[] same = street.clone();
+        assertFalse(Cutout.clean(street, w, h)); assertArrayEquals(same, street);
+        int[] plain = new int[w * h]; java.util.Arrays.fill(plain, 0xFFFFFFFF);
+        assertFalse("nothing but background", Cutout.clean(plain, w, h));
+    }
     @Test public void meter() {
         for (int r = 0; r < 5; r++) { assertEquals(0, Logic.lit(0, r)); assertEquals(84, Logic.lit(1, r)); assertEquals(84, Logic.lit(1.4, r)); assertTrue(Logic.lit(0.01, r) >= 1); }
         assertTrue(Logic.lit(0.5, 0) > Logic.lit(0.5, 4));
     }
+    @Test public void greeting() {
+        assertEquals("Good evening", Logic.greeting(3)); assertEquals("Good morning", Logic.greeting(4)); assertEquals("Good morning", Logic.greeting(11));
+        assertEquals("Good afternoon", Logic.greeting(12)); assertEquals("Good evening", Logic.greeting(17));
+    }
+
     @Test public void welcomeVoice() {
         long now = 1_800_000_000_000L;
-        assertTrue(Logic.welcome(now, 0)); assertFalse(Logic.welcome(now, now - 9 * 60000)); assertTrue(Logic.welcome(now, now - 10 * 60000)); assertTrue(Logic.welcome(1_640_000_000_000L, now));
-        assertFalse("stayed awake", Logic.newDrive(5000, 5000)); assertFalse("a short stop", Logic.newDrive(5000, 5000 + 9 * 60000)); assertTrue("overnight", Logic.newDrive(5000, 5000 + 9 * 3600000L));
+        assertTrue(Logic.welcome(now, 0, false)); assertFalse(Logic.welcome(now, now - 9 * 60000, false)); assertTrue(Logic.welcome(now, now - 10 * 60000, false)); assertTrue(Logic.welcome(1_640_000_000_000L, now, false));
+        assertTrue("every start", Logic.welcome(now, now - 5000, true));
+        assertFalse("stayed awake", Logic.newDrive(5000, 5000, true)); assertFalse("a short stop", Logic.newDrive(5000, 5000 + 9 * 60000, false)); assertTrue("overnight", Logic.newDrive(5000, 5000 + 9 * 3600000L, false));
+        assertTrue("a short stop counts too", Logic.newDrive(5000, 5000 + 60000, true)); assertFalse("a blink", Logic.newDrive(5000, 5000 + 5000, true));
     }
     @Test public void words() {
         assertEquals("1:05", Logic.timer(65_000)); assertEquals("1:01:05", Logic.timer(3_665_000)); assertEquals("0:00", Logic.timer(-5));
@@ -134,7 +162,6 @@ public class LogicTest {
     }
     @Test public void units() {
         try {
-            assertEquals(Logic.US, Logic.unitsFor("US")); assertEquals(Logic.UK, Logic.unitsFor("GB")); assertEquals(Logic.METRIC, Logic.unitsFor("IN"));
             Logic.units = Logic.US;
             assertEquals(62.1, Logic.dist(100), .05); assertEquals("70\u00b0", Logic.deg(21)); assertEquals(35.3, Logic.economy(15), .05); assertEquals(1, Logic.volume(3.785411784), 1e-9);
             assertTrue("no signal stays below zero", Logic.dist(-1) < 0);

@@ -169,4 +169,18 @@ public class ElmTest {
         assertEquals("Set by the car's maker. Ask a workshop", Elm.about("P1351"));
         assertEquals("Wiring between the car's computers", Elm.about("U0100"));
     }
+
+    @Test public void explainsFaults() {
+        Set<String> seen = new HashSet<>();
+        for (String c : Faults.codes()) {
+            assertTrue(c, c.matches("[PCBU][0-3][0-9A-F]{3}")); assertTrue("Twice: " + c, seen.add(c));
+            Faults.Fault f = Faults.of(c);
+            assertTrue(c, f.known && f.causes.endsWith(".") && !f.drive.startsWith("If the car drives normally"));
+        }
+        assertEquals("Cylinder 3 misfires", Faults.of("P0303").title); assertEquals("Cylinder 12 misfires", Faults.of("P0312?").title);
+        assertTrue(Faults.of("P0301").serious); assertFalse(Faults.of("P0420").serious);
+        assertTrue(Faults.of("P0217").drive.startsWith("No.")); assertTrue(Faults.of("P0524").drive.startsWith("No."));
+        assertFalse(Faults.of("P0313").known); assertFalse(Faults.of("P1351").known); assertEquals("A code of the car's maker", Faults.of("P1351").title);
+        assertTrue("Unknown brake code", Faults.of("C1234").drive.contains("braking")); assertTrue("Unknown airbag code", Faults.of("B1234").drive.contains("airbags"));
+    }
 }

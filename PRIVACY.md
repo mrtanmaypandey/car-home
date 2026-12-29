@@ -11,8 +11,10 @@ Car Home has no accounts, ads, analytics or crash reporting. I receive no data f
 - **Recommended apps:** when you open this page in Settings, Car Home asks GitHub for the newest versions of the listed apps you already have. If you tap Install or Update, it downloads that app from its maker's GitHub page. It doesn't look while the page is closed. Each app has its own privacy policy.
 - **Engine data** is optional and off at first. If you choose an OBD-II plug, Car Home reads values and fault codes from it over Bluetooth or the plug's own Wi-Fi. They are shown on the display, and not stored or sent anywhere. Android 12 and newer ask you before Car Home may use Bluetooth.
 - **Permission to install apps** is used only for Car Home, Open Headunit and the recommended apps, and Android asks you before each one is installed.
-- **Pictures and sounds** you choose are copied into the app and stay on the display.
+- **Pictures and sounds** you choose are copied into the app and stay on the display. If the display has no app for choosing files, Car Home asks for access to storage after you tap, and lists your pictures or sounds itself. This is not used on Android 13 and newer.
+- **Open at every start** is optional and off at first. Car Home then opens itself after the display has started. Android 10 and newer want the permission to show over other apps for this. Car Home uses it for nothing else.
 - Trip distance, places and settings are stored only on the display.
+- **Diagnostics** shows facts about the display, the last start and the music player, and the kind and place of Car Home's last crash. They stay on the display. Nobody sees them unless you share a photo of the page.
 
 ## Deleting your data
 

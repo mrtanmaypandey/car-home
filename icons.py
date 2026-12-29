@@ -18,6 +18,7 @@ line={
  'fog':'M4 6h12M7 10h13M4 14h14M8 18h11','rain':cloud+'M9 18l-1 3M13 18l-1 3M17 18l-1 3','storm':cloud+'M13 14l-3 4h4l-3 4',
 'snow':cloud+'M9 18v3M13 18v3M17 18v3M7.7 19.5h2.6M11.7 19.5h2.6M15.7 19.5h2.6','plus':'M12 5v14M5 12h14',
  'wind':'M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7','hot':'M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0zM12 9v8','offline':cloud+'M4 21L20 3',
+ 'tick':'M4.5 12.5l5 5 10-11','back':'M19 12H5M12 5l-7 7 7 7',
  'engine':'M7 9h2l2-2h5v3h2l1 2h2v6h-2l-1 1h-8l-3-3H5v-6zM2 10v5M2 12.5h3M13 7V4M10 4h6',
  'auto':'M10 17H3V5h18v4M14 12h6v9h-6zM16.5 18.5h1',
 }

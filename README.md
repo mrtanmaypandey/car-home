@@ -32,9 +32,10 @@ Car Home is a free home screen for aftermarket Android car displays. I made it b
 | **Weather** | Air quality and weather, with alerts for fog, rain, snow, ice and storms |
 | **Android Auto** | A button for it if you want one, using the separate app [Open Headunit](#android-auto) |
 | **Your buttons** | Four buttons for the apps you choose. Hold one to change it |
-| **Your car** | Its shape and colour, or your own picture |
+| **Your car** | Its shape and colour, or your own picture. A plain background is removed |
 | **Day and night** | Light by day and dark by night |
-| **Welcome voice** | Optional, when the car starts or the display wakes from a long sleep: the recorded one, your display's own voice, or your own recording |
+| **Start-up screen** | Each time the car starts, your car drives in, the dots light up and it all moves into place. Tap to skip it, or switch it off in Settings |
+| **Welcome voice** | Optional, each time the car starts: the recorded one, your display's own voice, or your own recording |
 | **Free apps** | A page that installs and updates [a few apps](#recommended-apps) for videos, music and file sharing |
 | **Fuel** | Fuel left, mileage and monthly cost, if you also install my other app, **[Fuel Log](https://github.com/mrtanmaypandey/fuel-log)** |
 
@@ -61,8 +62,8 @@ Do this while parked. These are the basic steps. The [setup guide](https://carho
 
 1. On the display, open **carhome.bytanmay.com/download** in the browser. It downloads the newest version. You can also get the file from [Releases](https://github.com/mrtanmaypandey/car-home/releases/latest) and copy it to a USB stick.
 2. Open the file and allow installing from that source when asked.
-3. Open Car Home. It asks whether to make it your home screen. Tap **Yes, use Car Home** and do what it tells you to tap next.
-4. On its **Settings** page, allow location and song names if you want them.
+3. Open Car Home. The **Set up Car Home** page opens by itself.
+4. Follow its five steps, starting with the home screen. Each one gets a tick when it is done, and you can skip any of them. The page stays in Settings.
 
 ### Or let an AI assistant install it
 
@@ -90,9 +91,9 @@ Version 1.0.1 doesn't have this button. Install the newest file over it once, as
 
 Car Home can show an Android Auto button next to Map and bring up your phone's maps, music and calls when the phone connects. The button is off until you switch it on. Car Home doesn't contain Android Auto itself. That part comes from [Open Headunit](https://github.com/andreknieriem/open-headunit), a separate free app by André Rinas (AGPL-3.0). You need an Android phone.
 
-In Car Home's Settings, open **Android Auto** and tap **Install**. Car Home downloads Open Headunit 4.2.2 (23 MB) from its author's GitHub page and checks that it is exactly that file. Android then asks you before it installs. If your display already has an app for this, such as ZLink or AutoKit, choose **Use another app** instead. The [step-by-step page](https://carhome.bytanmay.com/android-auto) covers the first connection.
+In Car Home's Settings, open **Android Auto** and tap **Install**. Car Home downloads Open Headunit 4.2.3 (23 MB) from its author's GitHub page and checks that it is exactly that file. Android then asks you before it installs. If your display already has an app for this, such as ZLink or AutoKit, choose **Use another app** instead. The [step-by-step page](https://carhome.bytanmay.com/android-auto) covers the first connection.
 
-Open Headunit has its own settings, where you can also check for newer versions of it.
+If you have an older Open Headunit, the same page shows **Update**. Version 4.2.3 fixes a wireless connection that dropped after a second. Open Headunit can also look for newer versions in its own settings.
 
 ### Recommended apps
 
@@ -120,16 +121,22 @@ With an ELM327 plug in the car's OBD-II socket, Car Home shows engine temperatur
 3. Pair it in Android's Bluetooth settings, or join its Wi-Fi.
 4. In Car Home's Settings, open **Engine data** and choose the plug.
 
-After that, tap the car on the home screen to open the page. Car Home only reads. It never clears fault codes or changes anything in the car. Many small petrol cars don't report their fuel use. You can then choose your engine size, and Car Home estimates it.
+After that, tap the car on the home screen to open the page. Tap a fault code to see what it means, what often causes it and whether you can drive on. About 200 standard codes are explained, plus those that name a cylinder. Codes made up by the car's maker are not. A code tells what the car noticed, not which part is broken, so have it checked before you buy parts.
+
+Car Home only reads. It never clears fault codes or changes anything in the car. Many small petrol cars don't report their fuel use. You can then choose your engine size, and Car Home estimates it.
 
 This is new, and I have tested it only with a simulated Wi-Fi plug, not in a real car. Some displays don't let apps use their Bluetooth, and then only a Wi-Fi plug can work. While the display is on the plug's Wi-Fi, it can't use another Wi-Fi network for internet.
 
 ### If something doesn't work
 
+- **"App blocked to protect your device":** that is Google Play Protect. In India and some other countries it blocks apps from outside the Play Store that can ask for notification access. Car Home can, to show song names. It doesn't read your notifications, and you can check that in this code.
+- **"There was a problem parsing the package":** the download was probably cut off. Delete the file and download it again. Car Home needs Android 5.0, and Fuel Log needs 7.0.
+- **Something doesn't work:** open All apps, Settings, **Diagnostics**. It names what it finds wrong, and most lines open the right setting. Still stuck? [Open an issue](https://github.com/mrtanmaypandey/car-home/issues) with a photo of that page. It leaves out your position, saved places and network names.
+- **The welcome voice doesn't play:** Car Home must open when the display starts. In Settings, **Home screen** or **Open at every start** must say On. If you hear only the end of it, choose a longer wait on the **Welcome voice** page.
 - **"Song names" can't be switched on (Android 13 or newer):** open the display's Settings, then Apps, Car Home, the three-dot menu, and **Allow restricted settings**. Then try again.
 - **The display has no page for notification access:** on Android 8.1 or newer, connect a computer with adb and run
   `adb shell cmd notification allow_listener carhome.launcher/app.carhome.launcher.MediaAccess`
-- **The old home screen keeps coming back:** some displays hide the choice. Try Settings, Apps, Default apps, Home app. With adb:
+- **The old home screen keeps coming back:** in Car Home's Settings, switch on **Open at every start**. Or make Car Home the home screen for good: some displays hide that choice. Try Settings, Apps, Default apps, Home app. With adb:
   `adb shell cmd package set-home-activity carhome.launcher/app.carhome.launcher.HomeActivity`
 - **Fuel figures don't show:** get Fuel Log from [its own project](https://github.com/mrtanmaypandey/fuel-log). It needs Android 7.0 or newer. Car Home can't read a copy from anywhere else.
 - **Mute doesn't stop the FM radio or AUX:** on many displays those don't go through Android, so an app can't mute them. Android Auto also keeps playing on displays that don't let apps change the volume.
@@ -139,7 +146,7 @@ This is new, and I have tested it only with a simulated Wi-Fi plug, not in a rea
 
 ## Privacy
 
-To get the weather, Car Home sends your position to Open-Meteo, rounded to about 1 km. Everything else stays on the display. It contacts GitHub only when you tap **Update** or **Install**, or open the **Recommended apps** page. See [PRIVACY.md](PRIVACY.md).
+To get the weather, Car Home sends your position to Open-Meteo, rounded to about 1 km. Everything else stays on the display. Pictures and sounds you choose never leave it. It contacts GitHub only when you tap **Update** or **Install**, or open the **Recommended apps** page. See [PRIVACY.md](PRIVACY.md).
 
 ## Build it yourself
 

@@ -72,7 +72,6 @@ final class Logic {
     static int units = METRIC;
     static boolean h24;
 
-    static int unitsFor(String country) { return country.equals("US") || country.equals("LR") ? US : country.equals("GB") ? UK : METRIC; }
     static double dist(double km) { return units == METRIC ? km : km / 1.609344; }
     static String distUnit() { return units == METRIC ? "km" : "mi"; }
     static String speedUnit() { return units == METRIC ? "km/h" : "mph"; }
@@ -101,12 +100,15 @@ final class Logic {
         final float scale;
         /** x, y, width and height of each panel, in layout units. */
         final int[][] at = new int[8][];
+        /** The same for a page that needs the whole screen. */
+        final int[] whole;
 
         Grid(int width, int height) {
             float wide = Math.min(width / 1280f, height / 660f), up = Math.min(width / 912f, height / 1046f);
             tall = up > wide;
             scale = Math.max(.1f, tall ? up : wide);
             int w = Math.max(tall ? 912 : 1280, (int) (width / scale)), h = Math.max(tall ? 1046 : 660, (int) (height / scale)), g = 12, m = 16;
+            whole = new int[] {m, m, w - 2 * m, h - 2 * m};
             int ex = w - (tall ? 912 : 1280), ey = h - (tall ? 1046 : 660);
             if (tall) {
                 int l = 440 + ex / 2, r = w - 2 * m - g - l, x = m + l + g, more = Math.round(ey * .6f);
@@ -309,10 +311,18 @@ final class Logic {
         long minutes() { return mode == READY ? 0 : Math.max(1, Math.round(((mode == DRIVE ? last : parked) - started) / 60000.0)); }
     }
 
+    /** Some displays report positions without a speed. It then comes from the distance, if that is more than GPS drift and believable. */
+    static double kmh(double seconds, double metres, boolean hasSpeed, double metresPerSecond, double accuracy) {
+        if (hasSpeed) return metresPerSecond * 3.6;
+        double v = seconds > 0 && seconds <= 5 && accuracy < 50 ? metres / seconds : 0;
+        return v < 2 || v > 60 ? 0 : v * 3.6;
+    }
+
     /** Kilometres between two position reports. Ignores the small drift GPS shows while standing still. */
     static double kmBetween(double seconds, double metres, boolean hasSpeed, double metresPerSecond, double accuracy) {
         if (seconds <= 0 || seconds > 1800) return 0;
         if (hasSpeed && seconds <= 5) return metresPerSecond < 0.8 ? 0 : metresPerSecond * seconds / 1000;
+        if (seconds <= 5) return kmh(seconds, metres, false, 0, accuracy) * seconds / 3600;
         // After a gap such as an underpass, use the straight line, if it is believable.
         return accuracy < 50 && metres > 50 && metres / seconds < 45 ? metres / 1000 : 0;
     }
@@ -389,13 +399,15 @@ final class Logic {
     }
 
     // ---- Startup voice ----
-    /** Plays unless the car was off for under ten minutes. An unset clock says nothing about the gap, so it plays. */
-    static boolean welcome(long now, long lastAlive) { return lastAlive == 0 || now < lastAlive || now - lastAlive >= 10 * 60000L; }
+    /** After every start, or only after ten minutes off. An unset clock says nothing about the gap, so it plays. */
+    static boolean welcome(long now, long lastAlive, boolean every) { return every || lastAlive == 0 || now < lastAlive || now - lastAlive >= 10 * 60000L; }
 
-    /** Whether the display slept for ten minutes or more between two readings of its total sleep. */
-    static boolean newDrive(long sleptBefore, long sleptNow) { return sleptNow - sleptBefore >= 10 * 60000L; }
+    /** The same for a display that sleeps instead, from two readings of its total sleep. Under half a minute is a blink, not a start. */
+    static boolean newDrive(long sleptBefore, long sleptNow, boolean every) { return sleptNow - sleptBefore >= (every ? 30000L : 10 * 60000L); }
 
     // ---- Words ----
+    static String greeting(int hour) { return hour >= 4 && hour < 12 ? "Good morning" : hour >= 12 && hour < 17 ? "Good afternoon" : "Good evening"; }
+
     /** Both times already shifted to local time, so "yesterday" changes at midnight here. */
     static String ago(long now, long then) {
         long days = Math.floorDiv(now, 86400000L) - Math.floorDiv(then, 86400000L);

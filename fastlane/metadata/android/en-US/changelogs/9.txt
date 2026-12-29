@@ -1,0 +1,14 @@
+New:
+- Setup page with a tick for each finished step.
+- Fault codes in plain words, and whether you can drive on.
+- Start-up screen: your car drives in.
+- Diagnostics shows what's wrong.
+
+Fixed:
+- Welcome voice plays at every start.
+- Back arrow in Settings. Kilometres by default.
+- "Open at every start", if the old home screen returns.
+- Pause, skip and Mute work with more Bluetooth players.
+- Car photos lose plain backgrounds.
+- Says when location is off.
+- Open Headunit 4.2.3.

@@ -53,7 +53,7 @@ import java.util.concurrent.Executors;
 
 /** The home screen. All positions are in the units of {@link Logic.Grid}, which fits them to any display. */
 public class HomeActivity extends Activity {
-    private static final int LOCATION = 1, PICTURE = 2, SOUND = 3, HOME = 4, BLUETOOTH = 5;
+    private static final int LOCATION = 1, PICTURE = 2, SOUND = 3, HOME = 4, BLUETOOTH = 5, FILES = 6;
     private static final String NO_PAGE = "Press the home button and choose Car Home";
     private static final int[] LIMITS = {0, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130};
 
@@ -81,8 +81,20 @@ public class HomeActivity extends Activity {
     private View aqiStripe, wxPanel, weatherTile, muteTile;
     private FrameLayout sheet;
     private String sheetName;
+    /** The pages that led to the open one, itself last. Back goes the same way. */
+    private final java.util.ArrayList<String> trail = new java.util.ArrayList<>();
+    /** The screen is being drawn again, so the open page must not slide in once more. */
+    private boolean redraw;
+    private int filesFor;
+    /** When another app was asked to choose a file, else 0. */
+    private long picking;
     /** The question whether Car Home may be the home screen. In front of everything else, and null when it is not asked. */
     private FrameLayout offer;
+
+    /** The start-up screen while it plays, else null, and until when it may still begin. */
+    private Intro intro;
+    private long introBy;
+    private float gaugeX, gaugeY;
 
     private Media media;
     private Fuel fuel;
@@ -94,10 +106,11 @@ public class HomeActivity extends Activity {
     // ---- Life ----
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Diag.watch(this);
         bold = font("barlow_semibold.ttf", "sans-serif-medium");
         medium = font("barlow_medium.ttf", "sans-serif-medium");
         figures = font("barlow_semicondensed.ttf", "sans-serif-condensed");
-        Logic.units = Store.prefs(this).getInt("units", Logic.unitsFor(Locale.getDefault().getCountry()));
+        Logic.units = Store.prefs(this).getInt("units", Logic.METRIC); // Kilometres everywhere, until the driver changes it.
         Logic.h24 = android.text.format.DateFormat.is24HourFormat(this);
         media = new Media(this, this::showMedia);
         fuel = Fuel.saved(this);
@@ -116,6 +129,7 @@ public class HomeActivity extends Activity {
         setContentView(frame);
         if (Store.prefs(this).getBoolean("muted", false)) volume(true); // The power went while muted.
         Store.prefs(this).edit().putBoolean("muted", false).apply();
+        Welcome.started = () -> main.post(() -> { introBy = SystemClock.elapsedRealtime() + 30000; playIntro(); });
         Welcome.maybe(getApplicationContext());
         Welcome.listen(this);
     }
@@ -124,18 +138,40 @@ public class HomeActivity extends Activity {
     private void fit() {
         int w = frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight(), h = frame.getHeight() - frame.getPaddingTop() - frame.getPaddingBottom();
         if (w <= 0 || h <= 0 || root != null && root.getTag().equals(w + "x" + h)) return;
-        String open = sheetName;
         grid = new Logic.Grid(w, h);
-        build();
+        rebuild();
         root.setTag(w + "x" + h);
-        if (!Store.prefs(this).getBoolean("set up", false)) openSettings();
-        else if ("All apps".equals(open)) openApps();
-        else if ("Settings".equals(open)) openSettings();
-        else if (Auto.NAME.equals(open)) openAuto();
-        else if (Obd.NAME.equals(open)) openEngine();
+        boolean fresh = !Store.prefs(this).getBoolean("set up", false);
+        if (sheet == null && fresh) openSetup();
         // Asked once, and never on the move. After that it is a line in Settings.
-        if (offer == null && !Store.prefs(this).getBoolean("home asked", false) && DriveService.trip.mode != Logic.Trip.DRIVE && !Home.on(this)) offerHome();
+        if (!fresh && offer == null && DriveService.trip.mode != Logic.Trip.DRIVE && !Home.on(this) && (!Store.prefs(this).getBoolean("home asked", false) || lost())) offerHome();
+        playIntro();
     }
+
+    /** Once after the car starts, and only over the plain home screen of a car that stands still. */
+    private void playIntro() {
+        if (intro != null || !visible || root == null || SystemClock.elapsedRealtime() > introBy) return;
+        introBy = 0;
+        if (!Store.prefs(this).getBoolean("intro", true) || sheet != null || offer != null || DriveService.trip.mode == Logic.Trip.DRIVE) return;
+        showCar();
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        now.setTimeInMillis(Store.now());
+        boolean set = Store.clockSet(this), level = fuelLog && !"--".contentEquals(range.getText());
+        String below = level ? range.getText() + (fuel.cng() ? " of CNG left" : " of fuel left") : set ? new java.text.SimpleDateFormat(Logic.h24 ? "HH:mm" : "h:mm a", Locale.ENGLISH).format(now.getTime()) : "";
+        intro = new Intro(this, p, gauge, CarArt.chosen(this), figures, medium, set ? Logic.greeting(now.get(java.util.Calendar.HOUR_OF_DAY)) : "Welcome", below, grid.scale, gaugeX, gaugeY, this::endIntro);
+        frame.addView(intro, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        intro.start();
+    }
+
+    private void endIntro() {
+        if (intro == null) return;
+        Intro i = intro;
+        intro = null;
+        frame.removeView(i);
+    }
+
+    /** It was the home screen once, and the display has put its own back since. Asked once. */
+    private boolean lost() { return Store.prefs(this).getBoolean("was home", false) && !Boot.on(this); }
 
     private Typeface font(String file, String otherwise) {
         try { return Typeface.createFromAsset(getAssets(), file); } catch (RuntimeException e) { return Typeface.create(otherwise, otherwise.endsWith("condensed") ? Typeface.BOLD : Typeface.NORMAL); }
@@ -152,16 +188,18 @@ public class HomeActivity extends Activity {
         boolean had = fuelLog;
         fuelLog = Fuel.installed(this);
         boolean other = had != fuelLog || autoText != null && !autoName.equals(Auto.name(this)); // An app came or went.
-        if (root != null && (other || "Settings".equals(sheetName))) {
-            boolean settings = "Settings".equals(sheetName);
-            if (other) { build(); fitTag(); }
-            if (settings) openSettings();
+        if (root != null && other) rebuild();
+        else if (root != null && "Settings".equals(sheetName)) openSettings();
+        if (Home.on(this)) {
+            if (offer != null) closeOffer();
+            Store.prefs(this).edit().putBoolean("was home", true).apply();
         }
-        if (offer != null && Home.on(this)) closeOffer();
         Auto.onChange = this::showAuto;
         if (Auto.NAME.equals(sheetName)) openAuto();
         if (Picks.NAME.equals(sheetName)) openPicks();
         if (Obd.NAME.equals(sheetName)) openEngine();
+        if (Diag.NAME.equals(sheetName)) openDiag();
+        if (SETUP.equals(sheetName)) openSetup();
         Obd.home = true;
         Obd.start(this);
         showAuto();
@@ -170,23 +208,33 @@ public class HomeActivity extends Activity {
         if (!fuelLog) DriveService.log(this).forgetBefore(Store.now() - 40 * 86400000L);
         main.removeCallbacks(everySecond);
         main.post(everySecond);
+        playIntro();
     }
 
     @Override protected void onPause() {
         visible = Obd.home = Obd.open = false;
+        if (intro != null) { // Something came in front, such as the display's own home screen. It may play once more if that goes soon.
+            intro.finish();
+            introBy = SystemClock.elapsedRealtime() + 15000;
+        }
         DriveService.onChange = Auto.onChange = null;
         main.removeCallbacks(everySecond);
         media.stop();
         super.onPause();
     }
 
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); closeSheet(); }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        // Choosing Car Home as the home screen opens it again. The steps after that one are still to come.
+        if (trail.contains(SETUP) && !Store.prefs(this).getBoolean("set up", false)) openSetup(); else closeSheet();
+    }
 
     @Override protected void onDestroy() {
         if (muted) muted(false);
         audio().abandonAudioFocus(focus);
         Auto.stop(this);
         Welcome.stop(this);
+        Welcome.started = null;
         Obd.stop();
         background.shutdown();
         super.onDestroy();
@@ -198,6 +246,12 @@ public class HomeActivity extends Activity {
             if (Obd.NAME.equals(sheetName)) openEngine();
             return;
         }
+        if (code == FILES) {
+            if (Old.allowed(this, Manifest.permission.READ_EXTERNAL_STORAGE)) openFiles(filesFor);
+            else if (SystemClock.elapsedRealtime() - asked < 500) go(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", getPackageName(), null)));
+            else say("Allow storage, so Car Home can show your files");
+            return;
+        }
         DriveService.start(this);
         // An answer this quick means Android showed nothing, because it was refused for good. Only the system's own page can allow it now.
         if (SystemClock.elapsedRealtime() - asked < 500 && !located() && Build.VERSION.SDK_INT >= 23 && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
@@ -205,18 +259,24 @@ public class HomeActivity extends Activity {
         }
         nextWeather = 0;
         if ("Settings".equals(sheetName)) openSettings();
+        if (SETUP.equals(sheetName)) openSetup();
+    }
+
+    /** Location can be allowed for Car Home and still be switched off for the whole display. */
+    private boolean gps() {
+        try { return ((LocationManager) getSystemService(LOCATION_SERVICE)).isProviderEnabled(LocationManager.GPS_PROVIDER); } catch (RuntimeException e) { return false; }
     }
 
     private boolean located() { return Old.allowed(this, Manifest.permission.ACCESS_FINE_LOCATION); }
 
-    @Override public void onBackPressed() { if (offer != null) closeOffer(); else closeSheet(); }
+    @Override public void onBackPressed() { if (intro != null) intro.finish(); else if (offer != null) closeOffer(); else back(); }
 
     private final Runnable everySecond = new Runnable() {
         @Override public void run() {
             if (!visible) return;
             main.postDelayed(this, 1000 - SystemClock.elapsedRealtime() % 1000);
             if (root == null) return;
-            if (wantLight() != p.light) rebuild();
+            if (intro == null && wantLight() != p.light) rebuild();
             showCar();
             Obd.open = Obd.NAME.equals(sheetName);
             if (Obd.open) showEngine();
@@ -353,13 +413,49 @@ public class HomeActivity extends Activity {
     /** Draws everything again in new colours or units, keeping an open sheet open. */
     private void rebuild() {
         String open = sheetName;
-        Object size = root.getTag();
+        ScrollView list = sheet == null ? null : sheet.findViewWithTag("list") instanceof ScrollView ? (ScrollView) sheet.findViewWithTag("list") : null;
+        int at = list == null ? 0 : list.getScrollY();
         build();
-        root.setTag(size);
-        if ("Settings".equals(open)) openSettings(); else if ("All apps".equals(open)) openApps(); else if (Auto.NAME.equals(open)) openAuto(); else if (Picks.NAME.equals(open)) openPicks();
+        fitTag();
+        redraw = true;
+        if (open == null || !open(open)) trail.clear();
+        redraw = false;
+        if (at > 0 && sheet != null && sheet.findViewWithTag("list") instanceof ScrollView) scrollTo((ScrollView) sheet.findViewWithTag("list"), at);
+    }
+
+    private static void scrollTo(ScrollView list, int at) { list.post(() -> list.scrollTo(0, at)); }
+
+    /** Opens a page by its name. False for one that only makes sense where it was opened, such as a list to choose from. */
+    private boolean open(String name) {
+        switch (name) {
+            case SETUP: openSetup(); return true;
+            case "Settings": openSettings(); return true;
+            case "All apps": openApps(); return true;
+            case Auto.NAME: openAuto(); return true;
+            case Obd.NAME: openEngine(); return true;
+            case Picks.NAME: openPicks(); return true;
+            case "Your car": openCar(); return true;
+            case "Welcome voice": openVoice(); return true;
+            case Diag.NAME: openDiag(); return true;
+            case "About and privacy": openAbout(); return true;
+            default:
+                if (!name.matches("[PCBU][0-3][0-9A-F]{3}")) return false;
+                openFault(name);
+                return true;
+        }
+    }
+
+    /** One page back, or to the home screen from the first. */
+    private void back() {
+        while (trail.size() > 1) {
+            trail.remove(trail.size() - 1);
+            if (open(trail.get(trail.size() - 1))) return;
+        }
+        closeSheet();
     }
 
     private void build() {
+        if (intro != null) { intro.finish(); introBy = SystemClock.elapsedRealtime() + 5000; } // Its meter is about to go. Start again on the new one.
         p = new Palette(wantLight());
         sheet = null;
         sheetName = null;
@@ -374,6 +470,8 @@ public class HomeActivity extends Activity {
         float g = Math.min(1.7f, Math.min(w / 440f, (h - 258) / 370f));
         int gw = Math.round(440 * g), gh = Math.round(370 * g), base = h - 128, up = Math.round(338 * g), top = Math.max(0, (base - up - 134) / 2);
         gauge = put(car, new Gauge(this, p, figures, bold, CarArt.chosen(this), g * grid.scale), (w - gw) / 2, top, gw, gh);
+        gaugeX = px(grid.at[Logic.CAR][0]) + px((w - gw) / 2);
+        gaugeY = px(grid.at[Logic.CAR][1]) + px(top);
         boolean plug = Obd.plug(this) != null;
         button(car, plug ? "Open engine data" : "Choose your car", 0, 0, w, top + up, plug ? this::openEngine : this::openCar);
         FrameLayout level = button(car, "Fuel left", 0, top + up, w, 130, () -> {
@@ -542,7 +640,7 @@ public class HomeActivity extends Activity {
         int limit = Store.prefs(this).getInt("limit", 0);
         double v = Logic.dist(DriveService.kmh), kmpl = fuelLog ? fuel.kmpl() : 0, since = 0;
         boolean over = limit > 0 && v > limit;
-        gauge.speed(v < 0 ? "--" : String.valueOf(Math.round(v)), v < 0 ? "no GPS signal" : over ? Logic.speedUnit() + ", limit " + limit : Logic.speedUnit(), over);
+        gauge.speed(v < 0 ? "--" : String.valueOf(Math.round(v)), v < 0 ? gps() ? "no GPS signal" : "location is off" : over ? Logic.speedUnit() + ", limit " + limit : Logic.speedUnit(), over);
         gauge.driving(drive, visible);
         String tripKm = figure(Logic.dist(t.km), 1) + " " + Logic.distUnit(), minutes = t.minutes() + " min";
 
@@ -670,7 +768,7 @@ public class HomeActivity extends Activity {
         wxTitle.getLayoutParams().height = px(small ? 34 : 48);
         wxTitle.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(small ? 26 : 46));
         wxTitle.setText(w == null ? "Weather" : alert ? w.sky.alert : Logic.deg(w.temp));
-        wxText.setText(w == null ? (fetching ? "Loading" : !located() && !Store.prefs(this).contains("lat") ? "Needs location" : "No internet") : old && !alert ? age / 60000 + " min ago" : w.sky.alert != null && !alert ? "" : w.sky.text);
+        wxText.setText(w == null ? (fetching ? "Loading" : !Store.prefs(this).contains("lat") ? !located() ? "Needs location" : gps() ? "Waiting for GPS" : "Location is off" : "No internet") : old && !alert ? age / 60000 + " min ago" : w.sky.alert != null && !alert ? "" : w.sky.text);
         wxTitle.setTextColor(alert ? p.warnInk : p.ink);
         wxText.setTextColor(alert ? p.warnInk : p.soft);
         wxIcon.setImageResource(drawable(w == null ? "offline" : w.sky.icon));
@@ -694,8 +792,8 @@ public class HomeActivity extends Activity {
             set(songState, (muted ? "Muted in " : on ? "Playing in " : "Paused in ") + app);
         }
         play.setImageResource(on && !muted ? R.drawable.ic_pause : R.drawable.ic_play);
-        tint(prev, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS) ? p.accent : p.line);
-        tint(next, !media.allowed || Media.can(m, PlaybackState.ACTION_SKIP_TO_NEXT) ? p.accent : p.line);
+        tint(prev, !media.allowed || Media.shows(m, PlaybackState.ACTION_SKIP_TO_PREVIOUS) ? p.accent : p.line);
+        tint(next, !media.allowed || Media.shows(m, PlaybackState.ACTION_SKIP_TO_NEXT) ? p.accent : p.line);
     }
 
     private void showMute() {
@@ -733,7 +831,7 @@ public class HomeActivity extends Activity {
     }
 
     private String autoValue() {
-        return Install.percent(Auto.APP) >= 0 ? Install.percent + "%" : !Apps.installed(this, Auto.APP) ? Install.running(this, Auto.APP) ? "Installing" : "Install" : Auto.app(this).equals(Auto.APP) ? "Open" : "Use this";
+        return Install.percent(Auto.APP) >= 0 ? Install.percent + "%" : !Apps.installed(this, Auto.APP) ? Install.running(this, Auto.APP) ? "Installing" : "Install" : !Auto.app(this).equals(Auto.APP) ? "Use this" : Auto.older(this) ? Install.running(this, Auto.APP) ? "Installing" : "Update" : "Open";
     }
 
     private String updateValue() {
@@ -745,9 +843,10 @@ public class HomeActivity extends Activity {
         FrameLayout s = openSheet(Auto.NAME);
         boolean ours = Auto.app(this).equals(Auto.APP);
         settingY = 98;
-        autoValue = setting(s, "Open Headunit", "Free app by Andr\u00e9 Rinas, 23 MB from GitHub", autoValue(), () -> {
+        autoValue = setting(s, "Open Headunit", ours && Auto.older(this) ? "Version " + Auto.VERSION + " fixes some wireless problems" : "Free app by Andr\u00e9 Rinas, 23 MB from GitHub", autoValue(), () -> {
             if (Install.percent(Auto.APP) >= 0) return;
             if (!Apps.installed(this, Auto.APP)) { useForAuto(Auto.APP); Install.start(this, Auto.APP); }
+            else if (ours && Auto.older(this)) { if (!Install.running(this, Auto.APP)) Install.start(this, Auto.APP); }
             else if (ours) tapAuto();
             else useForAuto(Auto.APP);
         });
@@ -834,8 +933,9 @@ public class HomeActivity extends Activity {
 
     private void mute() {
         AudioManager am = audio();
-        if (muted) { am.abandonAudioFocus(focus); muted(false); return; }
+        if (muted) { am.abandonAudioFocus(focus); muted(false); media.unhush(); return; }
         muted(am.requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED);
+        main.postDelayed(() -> { if (muted) media.hush(); }, 700);
     }
 
     private AudioManager audio() { return (AudioManager) getSystemService(AUDIO_SERVICE); }
@@ -932,14 +1032,18 @@ public class HomeActivity extends Activity {
         boolean again = name.equals(sheetName);
         if (sheet != null) { root.removeView(sheet); sheet = null; }
         sheetName = name;
-        int w = grid.at[Logic.SHEET][2];
-        sheet = panel(Logic.SHEET);
+        int[] at = name.equals(Diag.NAME) || name.equals(SETUP) ? grid.whole : grid.at[Logic.SHEET];
+        int known = trail.indexOf(name), w = at[2];
+        if (known < 0) trail.add(name); else while (trail.size() > known + 1) trail.remove(trail.size() - 1);
+        boolean back = trail.size() > 1;
+        sheet = panel(root, at[0], at[1], at[2], at[3]);
         sheet.setClickable(true);
-        text(sheet, name, 32, 12, name.equals("All apps") ? 290 : w - 150, 72, 52, figures, p.ink, Gravity.START);
+        text(sheet, name, back ? 106 : 32, 12, name.equals("All apps") ? 290 : w - (back ? 214 : 150), 72, 52, figures, p.ink, Gravity.START);
+        if (back) icon(button(sheet, "Back", 0, 0, 100, 96, this::back), R.drawable.ic_back, 28, 27, 42, p.accent);
         icon(button(sheet, "Close", w - 100, 0, 100, 96, this::closeSheet), R.drawable.ic_close, 29, 27, 42, p.accent);
         line(sheet, w - 102, 0, 2, 96);
         line(sheet, 0, 96, w, 2);
-        if (!again) {
+        if (!again && !redraw && !back) {
             sheet.setAlpha(0);
             sheet.setTranslationY(px(40));
             sheet.animate().alpha(1).translationY(0).setDuration(300).setInterpolator(new PathInterpolator(.3f, .7f, .25f, 1)).withLayer();
@@ -952,9 +1056,12 @@ public class HomeActivity extends Activity {
     private void closeSheet() {
         if (sheet == null) return;
         FrameLayout s = sheet;
-        Store.prefs(this).edit().putBoolean("set up", true).apply(); // Settings is the first page until then, so it has been seen.
+        Store.prefs(this).edit().putBoolean("set up", true).apply(); // The setup page comes back until it is closed once.
         sheet = null;
         sheetName = null;
+        codesAt = 0;
+        trail.clear();
+        s.setClickable(false);
         s.animate().alpha(0).translationY(px(40)).setDuration(200).withLayer().withEndAction(() -> { if (s.getParent() != null) ((ViewGroup) s.getParent()).removeView(s); });
         appsText.setText("All apps");
         appsIcon.setImageResource(R.drawable.ic_apps);
@@ -989,16 +1096,18 @@ public class HomeActivity extends Activity {
         frame.addView(offer, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         int all = Math.round((frame.getWidth() - frame.getPaddingLeft() - frame.getPaddingRight()) / grid.scale), high = Math.round((frame.getHeight() - frame.getPaddingTop() - frame.getPaddingBottom()) / grid.scale);
         int w = 800, h = 376, way = Home.way(this);
+        boolean lost = lost();
         FrameLayout card = panel(offer, (all - w) / 2, (high - h) / 2, w, h);
-        text(card, "Make Car Home your home screen?", 40, 32, w - 80, 60, 40, figures, p.ink, Gravity.START);
-        text(card, "It then opens by itself when the display starts.", 40, 104, w - 80, 34, 26, medium, p.soft, Gravity.START);
-        text(card, "Your old home screen stays on the display.", 40, 142, w - 80, 34, 26, medium, p.soft, Gravity.START);
-        text(card, way == Home.QUESTION ? "Next, tap Car Home, then Set as default." : way == Home.LIST ? "Next, tap Car Home, then Always." : "Next, choose Car Home in the display's settings.", 40, 196, w - 80, 36, 28, bold, p.accent, Gravity.START);
+        text(card, lost ? "Open Car Home at every start?" : "Make Car Home your home screen?", 40, 32, w - 80, 60, 40, figures, p.ink, Gravity.START);
+        text(card, lost ? "Your display brought its own home screen back." : "It then opens by itself when the display starts.", 40, 104, w - 80, 34, 26, medium, p.soft, Gravity.START);
+        text(card, lost ? "Car Home can still open by itself each time." : "Your old home screen stays on the display.", 40, 142, w - 80, 34, 26, medium, p.soft, Gravity.START);
+        text(card, lost ? Boot.allowed(this) ? "This takes one tap." : "Next, allow Car Home over other apps." : way == Home.QUESTION ? "Next, tap Car Home, then Set as default." : way == Home.LIST ? "Next, tap Car Home, then Always." : "Next, choose Car Home in the display's settings.", 40, 196, w - 80, 36, 28, bold, p.accent, Gravity.START);
         FrameLayout yes = panel(card, 40, 260, 460, 84), no = panel(card, 516, 260, w - 556, 84);
         ((GradientDrawable) yes.getBackground()).setColor(p.accent);
         ((GradientDrawable) no.getBackground()).setColor(p.line);
         text(button(yes, "Yes, use Car Home", 0, 0, 460, 84, () -> {
             closeOffer();
+            if (lost) { atStart(true); return; }
             asked = SystemClock.elapsedRealtime();
             if (!Home.ask(this, HOME)) say(NO_PAGE);
         }), "Yes, use Car Home", 0, 0, 460, 84, 32, bold, p.panel, Gravity.CENTER);
@@ -1006,12 +1115,85 @@ public class HomeActivity extends Activity {
     }
 
     private void closeOffer() {
-        Store.prefs(this).edit().putBoolean("home asked", true).apply();
+        Store.prefs(this).edit().putBoolean("home asked", true).remove("was home").apply();
         frame.removeView(offer);
         offer = null;
     }
 
-    // ---- Settings, which is also the first thing a new user sees ----
+    private void atStart(boolean on) {
+        Store.prefs(this).edit().putBoolean("open at start", on).apply();
+        if ("Settings".equals(sheetName)) openSettings();
+        if (!on) return;
+        if (Boot.allowed(this)) say("Car Home opens a few seconds after each start");
+        else if (!go(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", getPackageName(), null)))) say("This display doesn't let apps open themselves");
+    }
+
+    private void allowLocation() {
+        asked = SystemClock.elapsedRealtime();
+        if (located() && !go(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))) say("This display has no page for location");
+        if (!located() && Build.VERSION.SDK_INT >= 23) requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION);
+    }
+
+    // ---- Setup: the first thing a new user sees ----
+    private static final String SETUP = "Set up Car Home";
+
+    private boolean opens() { return Home.on(this) || Boot.on(this) && Boot.allowed(this); }
+
+    /** Which steps are finished. The last two have a working choice from the start, so having looked is enough. */
+    private boolean[] steps() {
+        android.content.SharedPreferences s = Store.prefs(this);
+        return new boolean[] {opens(), located() && gps(), media.allowed, s.getBoolean("car seen", false) || s.contains("car shape"), s.getBoolean("voice seen", false) || s.contains("voice")};
+    }
+
+    private int finished() { int n = 0; for (boolean b : steps()) if (b) n++; return n; }
+
+    private void openSetup() {
+        FrameLayout s = openSheet(SETUP);
+        int w = grid.whole[2], h = grid.whole[3], count = finished(), way = Home.way(this);
+        boolean[] done = steps();
+        String[] title = {"Make it your home screen", "Allow location", "Show song names", "Choose your car", "Choose a welcome voice"};
+        String[] sub = {done[0] ? "Car Home opens when the display starts" : way == Home.QUESTION ? "Next, tap Car Home, then Set as default" : way == Home.LIST ? "Next, tap Car Home, then Always" : "Next, choose Car Home in the display's settings",
+            located() && !gps() ? "Switched off in the display's own settings" : "For speed, distance and local weather", done[2] ? "On. No notification is read" : "Next, switch on Car Home in the list",
+            "Shape and colour, or your own picture", "It greets you when the car starts, or stays off"};
+        String[] act = {"Choose", located() ? "Turn on" : "Allow", "Allow", "Choose", "Choose"};
+        Runnable[] tap = {() -> { asked = SystemClock.elapsedRealtime(); if (done[0] ? !Home.page(this) : !Home.ask(this, HOME)) say(NO_PAGE); }, this::allowLocation, this::allowSongs,
+            () -> { Store.prefs(this).edit().putBoolean("car seen", true).apply(); openCar(); }, () -> { Store.prefs(this).edit().putBoolean("voice seen", true).apply(); openVoice(); }};
+        text(s, count + " of 5 done", w - 410, 12, 284, 72, 26, bold, p.soft, Gravity.END);
+        int foot = 92, high = Math.min(150, (h - 98 - foot) / 5), next = 0;
+        while (next < 5 && done[next]) next++;
+        for (int i = 0; i < 5; i++) {
+            int y = 98 + i * high, mid = y + high / 2;
+            button(s, title[i] + ", " + (done[i] ? "done" : act[i]), 0, y, w, high - 2, tap[i]);
+            View circle = new View(this);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(done[i] ? p.accent : p.panel);
+            g.setStroke(px(3), done[i] || i == next ? p.accent : p.line);
+            circle.setBackground(g);
+            put(s, circle, 32, mid - 27, 54, 54);
+            if (done[i]) icon(s, R.drawable.ic_tick, 41, mid - 18, 36, p.panel);
+            else text(s, String.valueOf(i + 1), 32, mid - 27, 54, 54, 28, bold, i == next ? p.accent : p.soft, Gravity.CENTER);
+            text(s, title[i], 112, mid - 34, w - 370, 38, 30, bold, done[i] ? p.soft : p.ink, Gravity.START);
+            text(s, sub[i], 112, mid + 4, w - 370, 30, 22, medium, p.soft, Gravity.START);
+            if (i == next) ((GradientDrawable) panel(s, w - 226, mid - 32, 194, 64).getBackground()).setColor(p.accent);
+            text(s, done[i] ? "Done" : act[i], w - 226, mid - 32, 194, 64, 26, bold, i == next ? p.panel : done[i] ? p.soft : p.accent, Gravity.CENTER);
+            line(s, 0, y + high - 2, w, 2);
+        }
+        String end = count == 5 ? "Finish" : "Finish later";
+        text(button(s, end, 0, h - foot, w, foot, this::endSetup), count == 5 ? "Finish" : "Finish later. The steps stay in Settings", 32, 0, w - 64, foot, 28, bold, count == 5 ? p.accent : p.ink, Gravity.CENTER);
+    }
+
+    /** The first time, the car drives in as a welcome, or the question about the home screen follows. */
+    private void endSetup() {
+        boolean first = !Store.prefs(this).getBoolean("set up", false);
+        closeSheet();
+        if (!first) return;
+        if (!opens() && !Store.prefs(this).getBoolean("home asked", false)) { offerHome(); return; }
+        introBy = SystemClock.elapsedRealtime() + 1000;
+        playIntro();
+    }
+
+    // ---- Settings ----
     private int settingY;
 
     private void openSettings() {
@@ -1022,13 +1204,13 @@ public class HomeActivity extends Activity {
         scroll.setTag("list");
         scroll.addView(list);
         settingY = 0;
-        setting(list, "Location", "For speed, distance and local weather", located() ? "On" : "Allow", () -> {
-            asked = SystemClock.elapsedRealtime();
-            if (!located() && Build.VERSION.SDK_INT >= 23) requestPermissions(new String[] {Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOCATION);
-        });
+        boolean gps = gps();
+        setting(list, "Location", !located() || gps ? "For speed, distance and local weather" : "Switched off in the display's own settings", !located() ? "Allow" : gps ? "On" : "Turn on", this::allowLocation);
         setting(list, "Song names", "Needs notification access. No notification is read", media.allowed ? "On" : "Allow", this::allowSongs);
         boolean isHome = Home.on(this);
         setting(list, "Home screen", "Open Car Home when the display starts", isHome ? "On" : "Choose", () -> { if (!isHome) offerHome(); else if (!Home.page(this)) say(NO_PAGE); });
+        boolean starts = Boot.on(this);
+        setting(list, "Open at every start", "If the display brings its own home screen back", !starts ? "Off" : Boot.allowed(this) ? "On" : "Allow", () -> atStart(!starts || !Boot.allowed(this)));
         setting(list, Auto.NAME, "Maps, music and calls from an Android phone", Auto.on(this) ? "On" : "Set up", this::openAuto);
         setting(list, Obd.NAME, "From a small plug in the car's OBD-II socket", Obd.plug(this) != null ? "On" : "Set up", this::openEngine);
         int shape = Store.prefs(this).getInt("car shape", 0);
@@ -1053,9 +1235,20 @@ public class HomeActivity extends Activity {
             fitTag();
             openSettings();
         }));
-        setting(list, "Welcome voice", "Plays when the car starts", new String[] {"Off", "Spoken", "Your recording", "Car Home voice"}[Welcome.choice(this)], this::openVoice);
+        boolean moves = Store.prefs(this).getBoolean("intro", true);
+        setting(list, "Start-up screen", "Your car drives in when the car starts", moves ? "On" : "Off", () -> {
+            Store.prefs(this).edit().putBoolean("intro", !moves).apply();
+            if (moves) { openSettings(); return; }
+            closeSheet(); // Switched on: show it.
+            introBy = SystemClock.elapsedRealtime() + 1000;
+            playIntro();
+        });
+        setting(list, "Welcome voice", isHome || starts || Welcome.choice(this) == Welcome.OFF ? "Plays when the car starts" : "Needs Car Home as the home screen", new String[] {"Off", "Spoken", "Your recording", "Car Home voice"}[Welcome.choice(this)], this::openVoice);
         setting(list, Picks.NAME, "Free video, music and file sharing apps", "Open", this::openPicks);
         updateValue = setting(list, "Update Car Home", "Version " + Install.version(this) + ". Gets the newest from GitHub", updateValue(), () -> Install.start(this, getPackageName()));
+        int ready = finished();
+        setting(list, SETUP, "The steps from the first start", ready == 5 ? "Done" : ready + " of 5", this::openSetup);
+        setting(list, Diag.NAME, "Something not working? Look here first", "Open", this::openDiag);
         setting(list, "About and privacy", "What leaves this display, and credits", "Open", this::openAbout);
         list.setMinimumHeight(px(settingY));
         put(s, scroll, 0, 98, grid.at[Logic.SHEET][2], grid.at[Logic.SHEET][3] - 98);
@@ -1076,10 +1269,76 @@ public class HomeActivity extends Activity {
         return v;
     }
 
+    // ---- Diagnostics: one page to photograph and send ----
+    private final java.util.ArrayList<Object[]> problems = new java.util.ArrayList<>();
+
+    private void problem(String title, String sub, Runnable tap) { problems.add(new Object[] {title, sub, tap}); }
+
+    /** Drawn once, for the moment written at the top. */
+    private void openDiag() {
+        FrameLayout s = openSheet(Diag.NAME);
+        int w = grid.whole[2], h = grid.whole[3];
+        text(s, "Car Home " + Install.version(this), w - 510, 14, 384, 34, 24, bold, p.ink, Gravity.END);
+        text(s, Diag.now(this), w - 510, 48, 384, 32, 22, medium, p.soft, Gravity.END);
+
+        String[][][] all = Diag.rows(this, media, located(), gps());
+        problems.clear();
+        String crash = Diag.crash(this);
+        if (crash != null) problem("Car Home stopped on " + Diag.crashDay(this), crash, () -> say("Photograph this page and send it"));
+        if (!Home.on(this) && !(Boot.on(this) && Boot.allowed(this))) problem("Car Home isn't the home screen", "Tap to choose it", this::offerHome);
+        if (!located()) problem("Location isn't allowed", "Tap for Settings", this::openSettings);
+        else if (!gps()) problem("Location is switched off", "Tap to switch it on", () -> { if (!go(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))) say("This display has no page for location"); });
+        if (!media.allowed) problem("Song names are off", "Tap to allow them", this::allowSongs);
+        if (!all[1][2][2].isEmpty()) problem("The welcome voice was silent", all[1][2][1].replace("No, ", "Not played: "), this::openVoice);
+        if (Diag.freeStorage(this) < Diag.LITTLE) problem("Storage is nearly full", "Updates may not install", () -> { if (!go(new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS))) say("Remove apps you don't use"); });
+        if (!all[2][2][2].isEmpty()) problem("This player reports no buttons", "Pause and skip may not work", () -> say("Another music app may work better"));
+
+        int y = 98, n = Math.min(grid.tall ? 2 : 3, problems.size());
+        if (n == 0) {
+            text(s, "Nothing to fix here", 28, y + 16, w - 56, 38, 27, bold, p.ink, Gravity.START);
+            text(s, "Still a problem? Photograph this page and send it with your question", 28, y + 56, w - 56, 32, 22, medium, p.soft, Gravity.START);
+        }
+        for (int i = 0; i < n; i++) {
+            Object[] o = problems.get(i);
+            int x = i * w / n, cw = (i + 1) * w / n - x;
+            FrameLayout b = button(s, o[0] + ", " + o[1], x, y, cw, 104, (Runnable) o[2]);
+            text(b, (String) o[0], 28, 16, cw - 30, 38, n == 3 ? 24 : 27, bold, p.warn, Gravity.START);
+            text(b, (String) o[1], 28, 56, cw - 30, 32, 20, medium, p.soft, Gravity.START);
+            if (i > 0) line(s, x, y, 2, 104);
+        }
+        y += 104;
+        line(s, 0, y, w, 2);
+        y += 2;
+        int bottom = h - 48, room = bottom - y - 12;
+        line(s, 0, bottom, w, 2);
+        text(s, grid.tall ? "Without your position, places or network names. Nothing is sent." : "Leaves out your position, saved places and network names. Nothing is sent from here.", 28, bottom + 4, w - 56, 40, 20, medium, p.soft, Gravity.START);
+        String[] names = {"Display", "Last start", "Music and signals"};
+        int rows = 0, most = 0;
+        for (String[][] g : all) { rows += g.length; most = Math.max(most, g.length); }
+        // Side by side, or on an upright display below each other. Always all of it at once, for one photo.
+        int high = grid.tall ? (room - 3 * 48) / rows : (room - 44) / most;
+        high = Math.min(high, 58);
+        int size = high >= 40 ? 24 : 22, cw = grid.tall ? w : w / 3;
+        for (int k = 0; k < 3; k++) {
+            int x = grid.tall ? 0 : k * w / 3, at = y + 10;
+            if (!grid.tall && k > 0) line(s, x, y, 2, bottom - y);
+            text(s, names[k], x + 26, at, cw - 52, 34, 24, bold, p.accent, Gravity.START);
+            at += 36;
+            for (String[] r : all[k]) {
+                int label = Math.round(r[0].length() * size * .52f) + 18;
+                text(s, r[0], x + 26, at, label, high, size, medium, p.soft, Gravity.START);
+                text(s, r[1], x + 26 + label, at, cw - 52 - label, high, size, bold, r[2].isEmpty() ? p.ink : p.warn, Gravity.END);
+                at += high;
+            }
+            y = grid.tall ? at + 2 : y;
+        }
+    }
+
     // ---- Engine data ----
     private void openEngine() {
         ScrollView old = sheet == null || !Obd.NAME.equals(sheetName) ? null : sheet.findViewWithTag("list");
-        int at = old == null ? 0 : old.getScrollY();
+        int at = old == null ? codesAt : old.getScrollY();
+        codesAt = 0;
         FrameLayout s = openSheet(Obd.NAME), list = new FrameLayout(this);
         ScrollView scroll = new ScrollView(this);
         scroll.setTag("list");
@@ -1102,11 +1361,11 @@ public class HomeActivity extends Activity {
         settingY = 350;
         Elm e = Obd.car;
         List<String> codes = e == null ? null : e.codes;
-        setting(list, "Fault codes", codes == null ? "Not known yet" : codes.isEmpty() ? "The car reports no faults" : "Only read, never cleared", codes == null || codes.isEmpty() ? "Check" : "Check again", () -> { Obd.again = true; say("Reading the fault codes"); });
+        setting(list, "Fault codes", codes == null ? "Not known yet" : codes.isEmpty() ? "The car reports no faults" : "Tap a code to see what it means", codes == null || codes.isEmpty() ? "Check" : "Check again", () -> { Obd.again = true; say("Reading the fault codes"); });
         if (codes != null) for (String c : codes) {
             boolean waiting = c.endsWith("?");
             String code = waiting ? c.substring(0, 5) : c;
-            setting(list, code, Elm.about(c), waiting ? "Seen once" : "Stored", () -> say("A workshop can look up " + code));
+            setting(list, code, Faults.of(c).title, waiting ? "Seen once" : "Stored", () -> openFault(code));
         }
         if (e != null && e.needsSize) {
             float size = Obd.litres(this);
@@ -1122,6 +1381,42 @@ public class HomeActivity extends Activity {
         engineShown = engineKey();
         showEngine();
         if (at > 0) scroll.post(() -> scroll.scrollTo(0, at));
+    }
+
+    /** How far down the engine page was when a code was tapped, for the way back. */
+    private int codesAt;
+
+    /** One fault code in plain words. */
+    private void openFault(String code) {
+        if (sheet != null && Obd.NAME.equals(sheetName)) codesAt = sheet.findViewWithTag("list").getScrollY();
+        FrameLayout s = openSheet(code), list = new FrameLayout(this);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setTag("list");
+        scroll.addView(list);
+        put(s, scroll, 0, 98, grid.at[Logic.SHEET][2], grid.at[Logic.SHEET][3] - 98);
+        Faults.Fault f = Faults.of(code);
+        Elm e = Obd.car;
+        boolean waiting = e != null && e.codes != null && e.codes.contains(code + "?");
+        int w = grid.at[Logic.SHEET][2] - 64;
+        text(list, f.title, 32, 16, w, 44, f.title.length() > 44 ? 30 : 34, bold, p.ink, Gravity.START);
+        text(list, waiting ? "Seen once. The car confirms it if it happens again" : "Confirmed and stored by the car", 32, 62, w, 30, 22, medium, p.soft, Gravity.START);
+        line(list, 0, 106, w + 64, 2);
+        part(list, 122, f.known ? "Often caused by" : "What to do", f.causes, p.ink);
+        line(list, 0, 242, w + 64, 2);
+        part(list, 258, "Can I drive on?", f.drive, f.serious ? p.warn : p.ink);
+        line(list, 0, 408, w + 64, 2);
+        TextView t = text(list, "A code tells what the car noticed, not which part is broken. Have it checked before you buy parts. Car Home only reads codes and never clears them.", 32, 422, w, 88, 21, medium, p.soft, Gravity.START);
+        t.setSingleLine(false);
+        t.setGravity(Gravity.TOP | Gravity.START);
+        list.setMinimumHeight(px(520));
+    }
+
+    private void part(FrameLayout in, int y, String title, String words, int colour) {
+        int w = grid.at[Logic.SHEET][2] - 64;
+        text(in, title, 32, y, w, 30, 22, bold, p.accent, Gravity.START);
+        TextView t = text(in, words, 32, y + 34, w, 100, 25, medium, colour, Gravity.START);
+        t.setSingleLine(false);
+        t.setGravity(Gravity.TOP | Gravity.START);
     }
 
     private void choosePlug(FrameLayout list) {
@@ -1217,7 +1512,7 @@ public class HomeActivity extends Activity {
         line(s, 0, 464, w, 2);
         FrameLayout b = button(s, "Use your own picture", 0, 466, w, Math.min(162, h - 466), () -> pick(PICTURE, "image/*"));
         text(b, "Use your own picture", 32, 40, w - 180, 40, 32, bold, p.ink, Gravity.START);
-        text(b, own ? "In use now. Tap to change it" : "A picture with a clear background looks best", 32, 84, w - 180, 30, 23, medium, p.soft, Gravity.START);
+        text(b, own ? "In use now. Tap to change it" : "A PNG without a background looks best", 32, 84, w - 180, 30, 23, medium, p.soft, Gravity.START);
         icon(b, R.drawable.ic_plus, w - 96, 49, 60, p.accent);
     }
 
@@ -1228,20 +1523,44 @@ public class HomeActivity extends Activity {
     }
 
     private void openVoice() {
+        ScrollView old = sheet == null || !"Welcome voice".equals(sheetName) ? null : sheet.findViewWithTag("list");
+        int at = old == null ? 0 : old.getScrollY();
         FrameLayout s = openSheet("Welcome voice"), list = new FrameLayout(this);
         ScrollView scroll = new ScrollView(this);
+        scroll.setTag("list");
+        if (at > 0) scrollTo(scroll, at);
         scroll.addView(list);
         choice(list, 0, "Off", "No sound when the car starts", R.drawable.ic_muted, () -> voice(Welcome.OFF));
         choice(list, 142, "Car Home voice", "\u201cGood to have you on board!\u201d In English", R.drawable.ic_sound, () -> voice(Welcome.RECORDED));
         choice(list, 284, "Spoken by this display", "\u201cWelcome aboard. All systems are ready.\u201d", R.drawable.ic_sound, () -> voice(Welcome.SPOKEN));
         choice(list, 426, "Your own recording", "Choose a short sound file", R.drawable.ic_plus, () -> pick(SOUND, "audio/*"));
+        settingY = 568;
+        boolean every = Welcome.every(this);
+        setting(list, "When it plays", every ? "Each time the car starts" : "Not after a stop of under 10 minutes", every ? "Every start" : "Longer stops", () -> { Store.prefs(this).edit().putBoolean("voice every", !every).apply(); openVoice(); });
+        int wait = Welcome.wait(this);
+        setting(list, "Wait before it plays", "Longer if the beginning is cut off", wait + " seconds", () -> {
+            int i = 0;
+            while (i < Welcome.WAITS.length - 1 && Welcome.WAITS[i] != wait) i++;
+            Store.prefs(this).edit().putInt("voice wait", Welcome.WAITS[(i + 1) % Welcome.WAITS.length]).apply();
+            openVoice();
+        });
+        if (Welcome.choice(this) != Welcome.OFF) setting(list, "Try it", "Plays it now", "Play", this::tryVoice);
+        list.setMinimumHeight(px(settingY));
         put(s, scroll, 0, 98, grid.at[Logic.SHEET][2], grid.at[Logic.SHEET][3] - 98);
     }
 
     private void voice(int choice) {
         Store.prefs(this).edit().putInt("voice", choice).apply();
-        openSettings();
-        if (choice != Welcome.OFF && !muted) Welcome.play(getApplicationContext(), () -> say(choice == Welcome.OWN ? "This display can't play that file" : "This display has no voice installed. Use your own recording"));
+        if (choice == Welcome.OFF) { back(); return; }
+        openVoice();
+        tryVoice();
+    }
+
+    private void tryVoice() {
+        if (muted) { say("Tap Unmute first"); return; }
+        if (audio().getStreamVolume(AudioManager.STREAM_MUSIC) == 0) say("The volume is at 0. Turn it up to hear it");
+        boolean own = Welcome.choice(this) == Welcome.OWN;
+        Welcome.play(getApplicationContext(), () -> say(own ? "This display can't play that file. Try an MP3" : "This display has no voice installed. Use the Car Home voice"));
     }
 
     private void openAbout() {
@@ -1265,10 +1584,36 @@ public class HomeActivity extends Activity {
     // ---- The driver's own picture and sound, copied into this app so the original can be moved ----
     private void pick(int what, String type) {
         try {
+            picking = SystemClock.elapsedRealtime();
             startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type), what);
         } catch (RuntimeException e) {
-            say("This display has no app for choosing files");
+            picking = 0; // Android also reports this as a cancelled choice.
+            openFiles(what);
         }
+    }
+
+    /** Car Home's own list of pictures or sounds. */
+    private void openFiles(int what) {
+        boolean pictures = what == PICTURE;
+        filesFor = what;
+        if (Build.VERSION.SDK_INT > 32) { say("This display has no app for choosing files"); return; }
+        if (Build.VERSION.SDK_INT >= 23 && !Old.allowed(this, Manifest.permission.READ_EXTERNAL_STORAGE)) {
+            asked = SystemClock.elapsedRealtime();
+            requestPermissions(new String[] {Manifest.permission.READ_EXTERNAL_STORAGE}, FILES);
+            return;
+        }
+        FrameLayout s = openSheet(pictures ? "Choose a picture" : "Choose a sound");
+        background.execute(() -> {
+            List<Apps.App> list = Files.list(getApplicationContext(), pictures);
+            main.post(() -> {
+                if (sheet != s) return;
+                if (list.isEmpty()) {
+                    TextView t = text(s, pictures ? "No pictures found. Copy one to the display or plug in a USB stick, wait a minute and try again." : "No sounds found. Copy one to the display or plug in a USB stick, wait a minute and try again.", 32, 130, grid.at[Logic.SHEET][2] - 64, 120, 26, medium, p.ink, Gravity.START);
+                    t.setSingleLine(false);
+                    t.setGravity(Gravity.TOP | Gravity.START);
+                } else showApps(s, list, a -> use(what, android.net.Uri.parse(a.id)), null);
+            });
+        });
     }
 
     @Override protected void onActivityResult(int what, int result, Intent data) {
@@ -1277,8 +1622,16 @@ public class HomeActivity extends Activity {
             if (result != RESULT_OK && SystemClock.elapsedRealtime() - asked < 500 && !Home.page(this)) say(NO_PAGE);
             return;
         }
-        if (result != RESULT_OK || data == null || data.getData() == null) return;
-        android.net.Uri from = data.getData();
+        if (result != RESULT_OK || data == null || data.getData() == null) {
+            boolean dummy = picking != 0 && SystemClock.elapsedRealtime() - picking < 700; // The app for files closed at once.
+            picking = 0;
+            if (dummy) openFiles(what);
+            return;
+        }
+        use(what, data.getData());
+    }
+
+    private void use(int what, android.net.Uri from) {
         background.execute(() -> {
             boolean ok = what == PICTURE ? copyPicture(from) : copySound(from);
             main.post(() -> {
@@ -1304,12 +1657,33 @@ public class HomeActivity extends Activity {
             if (b == null) return false;
             float k = Math.min(1, 700f / Math.max(b.getWidth(), b.getHeight()));
             b = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true);
+            int w = b.getWidth(), h = b.getHeight();
+            int[] px = new int[w * h];
+            b.getPixels(px, 0, w, 0, 0, w, h);
+            if (Cutout.clear(px, w, h) || Cutout.clean(px, w, h)) {
+                int[] at = Cutout.box(px, w, h);
+                b = Bitmap.createBitmap(px, at[1] * w + at[0], w, at[2], at[3], Bitmap.Config.ARGB_8888);
+            } else b = framed(b);
             File part = new File(getFilesDir(), "part");
             try (OutputStream out = new FileOutputStream(part)) { b.compress(Bitmap.CompressFormat.PNG, 100, out); }
             return part.renameTo(CarArt.file(this));
         } catch (IOException | RuntimeException e) {
             return false;
         }
+    }
+
+    /** A photo with scenery: cut to the shape of the space for the car, with round corners, so it doesn't look like a stray square. */
+    private static Bitmap framed(Bitmap b) {
+        int w = Math.min(b.getWidth(), Math.round(b.getHeight() * 1.6f)), h = Math.min(b.getHeight(), Math.round(w / 1.6f));
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        android.graphics.BitmapShader s = new android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+        android.graphics.Matrix m = new android.graphics.Matrix();
+        m.setTranslate((w - b.getWidth()) / 2f, (h - b.getHeight()) / 2f);
+        s.setLocalMatrix(m);
+        paint.setShader(s);
+        new android.graphics.Canvas(out).drawRoundRect(new android.graphics.RectF(0, 0, w, h), w * .09f, w * .09f, paint);
+        return out;
     }
 
     private boolean copySound(android.net.Uri from) {

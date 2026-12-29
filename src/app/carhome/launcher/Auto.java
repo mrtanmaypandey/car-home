@@ -15,10 +15,11 @@ import android.os.Build;
  */
 final class Auto {
     static final String NAME = "Android Auto", APP = "com.andrerinas.headunitrevived", HELP = "carhome.bytanmay.com/android-auto";
-    /** The release this was checked with, 4.2.2. Raise all three together: it looks for newer ones only when asked in its own settings. */
-    static final String FILE = "https://github.com/andreknieriem/open-headunit/releases/download/v.4.2.2/com.andrerinas.headunitrevived_4.2.2.apk";
-    static final String SHA256 = "fef1e643cdc6a820cb848b2987bed7d67d1f9ba95a42a5e226f467161357a810";
-    static final int SIZE = 23210189;
+    /** The release Car Home installs. Raise all three together: it looks for newer ones only when asked in its own settings. */
+    static final String VERSION = "4.2.3";
+    static final String FILE = "https://github.com/andreknieriem/open-headunit/releases/download/v." + VERSION + "/com.andrerinas.headunitrevived_" + VERSION + ".apk";
+    static final String SHA256 = "820ea2605824c291de0bc6ed36878ebdfc05d06cbd65d51b81181e2f4581ce7e";
+    static final int SIZE = 23321723;
 
     /** A phone is connected. */
     static boolean live;
@@ -28,6 +29,14 @@ final class Auto {
     static Runnable onChange;
 
     private Auto() {}
+
+    /** Open Headunit is here, in an older version than the one Car Home knows. */
+    static boolean older(Context c) {
+        try {
+            String v = c.getPackageManager().getPackageInfo(APP, 0).versionName;
+            return v != null && v.matches("[0-9]+(\\.[0-9]+)+") && Logic.newer(VERSION, v);
+        } catch (PackageManager.NameNotFoundException e) { return false; }
+    }
 
     static boolean on(Context c) { return Store.prefs(c).getBoolean("auto", false); }
 

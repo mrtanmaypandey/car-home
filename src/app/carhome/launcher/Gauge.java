@@ -17,7 +17,7 @@ final class Gauge extends View {
     private static final float CX = 220, CY = 262, START = 158, SWEEP = 224;
     private final Palette p;
     private final CarArt car;
-    private final float scale;
+    final float scale;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Path hole = new Path();
     private final Typeface figures, words;
@@ -79,6 +79,10 @@ final class Gauge extends View {
         t.setColor(p.soft);
         c.drawText("F", 382, 358, t);
     }
+
+    double share() { return Double.isNaN(share) ? 0 : Math.max(0, share); }
+
+    boolean low() { return low; }
 
     void speed(String speed, String unit, boolean over) {
         if (speed.equals(this.speed) && unit.equals(this.unit) && over == this.over) return;

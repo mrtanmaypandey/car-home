@@ -23,6 +23,8 @@ public class DriveService extends Service implements LocationListener {
     static Logic.DriveLog log;
     /** km/h, or -1 without a satellite signal. */
     static double kmh = -1;
+    /** Used for the last position, or 0 when this display doesn't say. */
+    static int satellites;
     static Runnable onChange;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -99,13 +101,12 @@ public class DriveService extends Service implements LocationListener {
     @Override public void onLocationChanged(Location l) {
         long t = SystemClock.elapsedRealtime();
         Store.satelliteTime(this, l.getTime());
-        double km = 0;
-        if (last != null) {
-            km = Logic.kmBetween((l.getElapsedRealtimeNanos() - last.getElapsedRealtimeNanos()) / 1e9, last.distanceTo(l), l.hasSpeed(), l.getSpeed(), l.getAccuracy());
-        }
+        double seconds = last == null ? 0 : (l.getElapsedRealtimeNanos() - last.getElapsedRealtimeNanos()) / 1e9, metres = last == null ? 0 : last.distanceTo(l);
+        double km = Logic.kmBetween(seconds, metres, l.hasSpeed(), l.getSpeed(), l.getAccuracy());
         last = l;
         lastFix = t;
-        kmh = l.hasSpeed() ? l.getSpeed() * 3.6 : 0;
+        satellites = l.getExtras() == null ? 0 : l.getExtras().getInt("satellites", 0);
+        kmh = Logic.kmh(seconds, metres, l.hasSpeed(), l.getSpeed(), l.getAccuracy());
         if (km > 0) log.add(l.getTime(), km);
         if (trip.update(t, kmh, km)) save();
         changed();
